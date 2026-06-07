@@ -6,8 +6,8 @@ export default defineConfig({
   base: '/openclaw-deep-dive',
   integrations: [
     starlight({
-      title: 'LangCraft Deep Dives',
-      description: 'Source-backed deep dives into interesting agent systems — by LangCraft',
+      title: 'OpenClaw: Under the Hood',
+      description: 'A 10-chapter deep dive into OpenClaw architecture — by LangCraft',
       customCss: ['./src/styles/custom.css'],
       components: {
         Footer: './src/components/Footer.astro',
@@ -24,14 +24,12 @@ export default defineConfig({
       ],
       sidebar: [
         {
-          label: 'Home',
-          link: '/',
+          label: 'Introduction',
+          link: '/intro',
         },
         {
-          label: 'OpenClaw - Under the Hood',
+          label: 'Chapters',
           items: [
-            { label: 'Overview', link: '/openclaw' },
-            { label: 'Introduction', link: '/intro' },
             { label: '1. Gateway Architecture', link: '/chapters/01-gateway-architecture' },
             { label: '2. Workspace Structure', link: '/chapters/02-workspace-structure' },
             { label: '3. The Agent Loop', link: '/chapters/03-agent-loop' },
@@ -42,23 +40,6 @@ export default defineConfig({
             { label: '8. Skills & Tools', link: '/chapters/08-skills-and-tools' },
             { label: '9. Automation', link: '/chapters/09-automation' },
             { label: '10. Security & Permissions', link: '/chapters/10-security-permissions' },
-          ],
-        },
-        {
-          label: 'Last30Days Skill - Deep Dive',
-          items: [
-            { label: 'Overview', link: '/last30days' },
-            { label: 'Introduction', link: '/last30days/intro' },
-            { label: '1. Product Thesis & Surface Area', link: '/last30days/chapters/01-product-thesis-and-surface-area' },
-            { label: '2. SKILL.md as Control Plane', link: '/last30days/chapters/02-skill-contract-and-control-plane' },
-            { label: '3. CLI Entry Point & Runtime', link: '/last30days/chapters/03-cli-entry-point-and-runtime' },
-            { label: '4. Query Planning & Topic Resolution', link: '/last30days/chapters/04-query-planning-and-topic-resolution' },
-            { label: '5. Source Adapters & Auth Model', link: '/last30days/chapters/05-source-adapters-and-auth-model' },
-            { label: '6. Ranking, Clustering & Fusion', link: '/last30days/chapters/06-ranking-clustering-and-fusion' },
-            { label: '7. Rendering & Shareable HTML', link: '/last30days/chapters/07-rendering-and-shareable-html' },
-            { label: '8. Watchlists, Storage & Briefings', link: '/last30days/chapters/08-watchlists-storage-and-briefings' },
-            { label: '9. Testing & Release Discipline', link: '/last30days/chapters/09-testing-and-release-discipline' },
-            { label: '10. Why the Design Works', link: '/last30days/chapters/10-why-the-design-works' },
           ],
         },
       ],

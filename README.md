@@ -1,14 +1,19 @@
-# LangCraft Deep Dives
+# OpenClaw: Under the Hood
 
-Source-backed technical deep dives into interesting agent systems — written by [LangCraft](https://langcraft.com).
+A 10-chapter deep dive into OpenClaw's internal architecture — written by [LangCraft](https://langcraft.com).
 
 🌐 **Live site:** https://langcraft-flux.github.io/openclaw-deep-dive/
 
-## Current deep dives
+## What this is
 
-### 1. OpenClaw: Under the Hood
+This course covers OpenClaw's internals for developers and power users who want to understand how the system works under the hood. It is source-backed — every claim traces to actual code in the OpenClaw repository.
 
-A 10-chapter deep dive into OpenClaw's internal architecture.
+**It is not:**
+- A getting-started guide (see [docs.openclaw.ai](https://docs.openclaw.ai))
+- A guide to model selection or the TUI
+- A replication of the official docs
+
+## Chapters
 
 | # | Chapter |
 |---|---------|
@@ -22,23 +27,6 @@ A 10-chapter deep dive into OpenClaw's internal architecture.
 | 8 | [Skills & Tools](src/content/docs/chapters/08-skills-and-tools.md) |
 | 9 | [Automation](src/content/docs/chapters/09-automation.md) |
 | 10 | [Security & Permissions](src/content/docs/chapters/10-security-permissions.md) |
-
-### 2. Last30Days Skill: Deep Dive
-
-A 10-chapter deep dive into Matt Van Horn's Last30Days skill.
-
-| # | Chapter |
-|---|---------|
-| 1 | [Product Thesis & Surface Area](src/content/docs/last30days/chapters/01-product-thesis-and-surface-area.md) |
-| 2 | [SKILL.md as Control Plane](src/content/docs/last30days/chapters/02-skill-contract-and-control-plane.md) |
-| 3 | [CLI Entry Point & Runtime](src/content/docs/last30days/chapters/03-cli-entry-point-and-runtime.md) |
-| 4 | [Query Planning & Topic Resolution](src/content/docs/last30days/chapters/04-query-planning-and-topic-resolution.md) |
-| 5 | [Source Adapters & Auth Model](src/content/docs/last30days/chapters/05-source-adapters-and-auth-model.md) |
-| 6 | [Ranking, Clustering & Fusion](src/content/docs/last30days/chapters/06-ranking-clustering-and-fusion.md) |
-| 7 | [Rendering & Shareable HTML](src/content/docs/last30days/chapters/07-rendering-and-shareable-html.md) |
-| 8 | [Watchlists, Storage & Briefings](src/content/docs/last30days/chapters/08-watchlists-storage-and-briefings.md) |
-| 9 | [Testing & Release Discipline](src/content/docs/last30days/chapters/09-testing-and-release-discipline.md) |
-| 10 | [Why the Design Works](src/content/docs/last30days/chapters/10-why-the-design-works.md) |
 
 ## Development
 
