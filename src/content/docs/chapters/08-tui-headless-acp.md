@@ -28,11 +28,11 @@ and the module docs describe an internal architecture built around:
 - ACP notification routing
 - a biased Tokio event loop
 
-So the TUI is not cosmetic. It is a stateful client over the runtime.
+So the TUI is a stateful client over the runtime.
 
 ## Headless Mode Is a First-Class Path
 
-`xai-grok-pager/src/headless.rs` is not a tiny adapter. It contains dedicated logic for:
+`xai-grok-pager/src/headless.rs` is a substantial adapter with dedicated logic for:
 
 - permission-rule parsing
 - output format selection
@@ -47,7 +47,7 @@ Its main entry point is explicit:
 pub async fn run_single_turn(...)
 ```
 
-That suggests headless mode is meant for real scripting/automation usage, not just an afterthought.
+That suggests headless mode is meant for real scripting and automation usage.
 
 ## The Runtime Distinguishes TUI and Headless Behavior
 
@@ -58,7 +58,7 @@ A subtle but important detail from `headless.rs`:
 // TUI-only; headless runs must not change permission behavior...
 ```
 
-That is a strong signal that execution surfaces are **policy-sensitive**. Grok Build does not blindly apply the same defaults everywhere.
+That is a strong signal that execution surfaces are **policy-sensitive**. Grok Build varies defaults by surface.
 
 ## ACP Is Deeply Integrated Into the Pager
 
@@ -79,7 +79,7 @@ And the dispatch path explicitly handles permission requests:
 AcpClientMessage::RequestPermission(perm) => handle_permission_request(perm, app)
 ```
 
-So ACP is not a bolt-on transport shim. It is wired into the pager’s interaction model.
+So ACP is wired into the pager’s interaction model.
 
 ## The Shared Runtime Model Matters More Than the Surface
 

@@ -44,7 +44,7 @@ The comments also mention:
 - repo config kinds
 - managed MCP project-scope gating
 
-That implies trust is **stored and consulted**, not inferred from current process state alone.
+That implies trust is **stored and consulted** through persistent state.
 
 ## Permissions Are a Full Subsystem
 
@@ -70,7 +70,7 @@ PermissionState
 PermissionEvent
 ```
 
-That is the architecture of a **permission engine**, not a thin confirmation dialog.
+That is the architecture of a **permission engine**.
 
 ## Uploads Are Productized Behavior
 
@@ -88,7 +88,7 @@ It also has explicit failure handling, upload-method labeling, and local sandbox
 local_sandbox_telemetry() -> Option<LocalSandboxTelemetry>
 ```
 
-That matters because it shows uploads are not accidental byproducts of generic logging. They are a first-class runtime behavior with their own accounting.
+That matters because it shows uploads are a first-class runtime behavior with their own accounting.
 
 ## File Access Is Intertwined With Session and Codebase State
 
@@ -100,7 +100,7 @@ CodebaseIndexManager
 LocalFs
 ```
 
-So “file access” is not just `std::fs` with a wrapper. It is part of a broader system involving:
+So “file access” here is part of a broader system involving:
 
 - session-scoped FS views
 - indexed codebase state
@@ -125,4 +125,4 @@ That is the right place to audit if you care about what the product can really d
 - `xai-grok-workspace` is the clearest local authority boundary in the repo
 - folder trust is explicit, persisted, and security-sensitive
 - permissions are implemented as a real subsystem
-- uploads are first-class runtime behavior, not hidden incidental logging
+- uploads are first-class runtime behavior with explicit handling

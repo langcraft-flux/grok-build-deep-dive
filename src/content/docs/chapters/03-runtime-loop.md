@@ -1,6 +1,6 @@
 ---
 title: The Runtime Loop
-description: The runtime is interesting less for “having sessions” than for the kind of session continuity and orchestration it is built to protect.
+description: The runtime is interesting for the kind of session continuity and orchestration it is built to protect.
 ---
 
 Most coding-agent runtimes can be described in one dull sentence: they keep some conversation state, run some tools, and maybe spawn background work.
@@ -41,7 +41,7 @@ relay-driven leader ... always looked idle and got restarted mid-turn on every u
 surfacing as "Subagent result channel dropped".
 ```
 
-The fix is not cosmetic. The runtime adds an `AgentActivity` abstraction so busyness is derived from **actual session state**, not just transport-level liveness:
+The fix is structural. The runtime adds an `AgentActivity` abstraction so busyness is derived from **actual session state** instead of transport-level liveness:
 
 ```rust
 AgentActivity::is_busy
@@ -58,7 +58,7 @@ That is the kind of thing you only build once the harness is doing real long-liv
 
 ## Difference #3: Subagents Are Integrated Deeply Enough To Affect Runtime Semantics
 
-`subagent_coordinator.rs` does not read like novelty support. It has explicit event handling for:
+`subagent_coordinator.rs` reads like serious orchestration support. It has explicit event handling for:
 
 ```rust
 SubagentEvent::Spawn(...)
@@ -70,7 +70,7 @@ SubagentEvent::ValidateType(...)
 SubagentEvent::DescribeType(...)
 ```
 
-The interesting part is not just that subagents exist. It is that the runtime is built to:
+The interesting part is the way the runtime is built to:
 
 - validate requested subagent types
 - track outstanding work
@@ -89,9 +89,9 @@ remove_session(...)
 close_session_explicit(...)
 ```
 
-The comments make clear that “remove this session from the current runtime” is **not always the same thing as** “this session is over.”
+The comments make clear that “remove this session from the current runtime” and “this session is over” are separate states.
 
-That distinction matters for resumability. A weaker design would collapse all disappearance into final termination. Grok Build is clearly trying not to do that.
+That distinction matters for resumability. Grok Build is clearly preserving room for sessions to disappear from one runtime state while remaining resumable.
 
 ## Difference #5: The Runtime Is Shared Across Several Client Surfaces
 
@@ -103,7 +103,7 @@ run_headless(...)
 run_leader(...)
 ```
 
-This reinforces a theme that shows up all over the repo: the runtime is not organized around the TUI. It is organized around **session execution and orchestration**, and then exposed through multiple clients.
+This reinforces a theme that shows up all over the repo: the runtime is organized around **session execution and orchestration**, then exposed through multiple clients.
 
 ## The More Interesting Runtime Summary
 
@@ -121,6 +121,6 @@ That is more specific — and more interesting — than “it has sessions.”
 
 - the runtime’s session model is richer than transcript persistence
 - `AgentActivity` is a standout clue that the harness is solving real long-lived orchestration problems
-- subagents are integrated as runtime entities, not only prompt conventions
+- subagents are integrated as runtime entities with explicit lifecycle handling
 - session removal vs true finalization is treated as an important distinction
 - the runtime is the shared core across TUI, headless, stdio, and leader-connected operation

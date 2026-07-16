@@ -9,7 +9,7 @@ The useful question is: **which parts of the harness does this repo treat as fir
 
 That is where Grok Build starts to look different.
 
-## Difference #1: The Binary Is Thin, but the Runtime Surfaces Are Not
+## Difference #1: The Binary Is Thin, and the Runtime Surfaces Are Substantial
 
 The root workspace includes the expected major members:
 
@@ -26,12 +26,12 @@ members = [
 
 That part is ordinary.
 
-What is less ordinary is *why* those crates are separated:
+The more interesting point is *why* those crates are separated:
 
 - `xai-grok-pager-bin` is mostly a launcher and composition root
-- `xai-grok-pager` is a real client application, not a dumb terminal shell
+- `xai-grok-pager` is a full client application with its own state and interaction model
 - `xai-grok-shell` is a session-oriented runtime with leader mode, auth, uploads, and orchestration
-- `xai-grok-tools` is a registry of multiple tool surfaces, not one fixed tool API
+- `xai-grok-tools` is a registry of multiple tool surfaces with room for variation
 - `xai-grok-workspace` is the local authority boundary where trust, file state, and permissions appear to live
 
 That last three-way split — **runtime vs tool surfaces vs workspace authority** — is the first thing worth paying attention to.
@@ -40,7 +40,7 @@ That last three-way split — **runtime vs tool surfaces vs workspace authority*
 
 A normal coding harness often treats the workspace as whatever directory the current process happens to run inside.
 
-Grok Build does not seem to think that way.
+Grok Build takes a different approach.
 
 The `grok workspace` path in `main.rs` contains an explicit design claim:
 
@@ -51,7 +51,7 @@ Enable it with `[cli] use_leader = true` in ~/.grok/config.toml, or pass --leade
 
 That is more interesting than it looks.
 
-It implies the workspace is not just a local folder concept. It is a **runtime resource exposed through the leader process**. That is a stronger architecture than “every client just points at disk on its own.”
+It implies the workspace is a **runtime resource exposed through the leader process**. Clients interact with that shared resource through the leader.
 
 ## Difference #3: The Tool Layer Has Multiple Native Dialects
 
@@ -76,7 +76,7 @@ Even before reading the implementations, it tells you the team thinks **tool pre
 - there is a separate hashline-flavored variant
 - there are explicit imported surfaces from other ecosystems
 
-That is not just crate hygiene. It is product experimentation encoded into the architecture.
+That goes beyond crate hygiene. It is product experimentation encoded into the architecture.
 
 ## Difference #4: The Repo Admits Its Borrowing
 
@@ -88,7 +88,7 @@ in-tree source ports (including openai/codex and sst/opencode tool implementatio
 
 That line is one of the best clues in the whole repo.
 
-It tells you Grok Build is not pretending to have invented every useful abstraction itself. It is willing to **port proven interaction surfaces directly into the codebase**.
+It tells you Grok Build is willing to **port proven interaction surfaces directly into the codebase**.
 
 That matters because it changes how you should read the project:
 
@@ -109,11 +109,11 @@ pub mod workspace_ops;
 
 Plenty of harnesses have permissions somewhere. Fewer make **folder trust** and **workspace ops** obvious top-level concerns in the same crate that mediates local access.
 
-That suggests Grok Build sees the local machine boundary as a major product seam, not an implementation afterthought.
+That suggests Grok Build sees the local machine boundary as a major product seam.
 
 ## The More Useful Architecture Summary
 
-So the high-level structure is not interesting because it contains standard parts. It is interesting because it reveals Grok Build’s priorities:
+The high-level structure matters because it reveals Grok Build’s priorities:
 
 ```text
 xai-grok-pager-bin
@@ -132,11 +132,11 @@ xai-grok-workspace
   → local authority boundary: files, trust, permissions, workspace state
 ```
 
-That is the first real takeaway from the repo: **Grok Build is not special because it has a harness. It is special because of which harness problems it treats as product-defining.**
+That is the first real takeaway from the repo: **Grok Build stands out because of which harness problems it treats as product-defining.**
 
 ## Key Takeaways
 
 - the crate layout itself is only mildly interesting
 - the important part is that leader/shared workspace, multiple tool dialects, and local trust are all treated as first-class architectural seams
 - the explicit Codex/OpenCode source ports are one of the strongest clues to how Grok Build evolved
-- this repo is best read as a pragmatic, productized harness rather than a purely clean-sheet one
+- this repo is best read as a pragmatic, productized harness with clear evolutionary borrowing

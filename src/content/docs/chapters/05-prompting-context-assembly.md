@@ -3,7 +3,7 @@ title: Prompting & Context Assembly
 description: How model choice, tool surface, memory, and code-nav seem to be assembled into runtime context.
 ---
 
-The repo does not centralize “the prompt” in one cute file. Context assembly is spread across several crates, which is exactly what you would expect in a mature harness.
+The repo spreads context assembly across several crates, which is exactly what you would expect in a mature harness.
 
 ## Model Context Is Actively Managed
 
@@ -22,7 +22,7 @@ The surrounding API makes its responsibilities clear:
 - `model_supports_backend_search()`
 - `task_model_error(...)`
 
-That means model context is not just a string flag. The runtime tracks:
+That means model context is an actively managed runtime concern. The runtime tracks:
 
 - which models exist in the current catalog
 - what reasoning controls they support
@@ -39,9 +39,9 @@ estimate_tool_definition_tokens
 estimate_tool_definitions_tokens
 ```
 
-That is a quietly important clue. The harness is explicitly aware that **tool definitions are part of prompt budget**, not an invisible side channel.
+That is a quietly important clue. The harness is explicitly aware that **tool definitions are part of prompt budget**.
 
-So prompt assembly likely involves choosing not just *which model*, but also *which tool surface* can fit and makes sense.
+So prompt assembly likely involves choosing *which model* and *which tool surface* can fit and make sense together.
 
 ## Code Navigation Is a Real Context Substrate
 
@@ -69,7 +69,7 @@ build_scope_graph
 extract_symbols_fast
 ```
 
-This is a strong sign that Grok Build is not relying only on raw grep-style retrieval. It has a structured code-navigation substrate available for context building and navigation.
+This is a strong sign that Grok Build has a structured code-navigation substrate available for context building and navigation.
 
 ## Memory Is a Separate Context Layer
 
@@ -92,7 +92,7 @@ pub mod storage;
 pub mod watcher;
 ```
 
-That suggests memory context, when enabled, is not just appending a text file. It looks like a searchable embedding/index pipeline.
+That suggests memory context, when enabled, looks like a searchable embedding/index pipeline.
 
 ## Prompt Assembly Appears To Be Mode-Sensitive
 
@@ -108,7 +108,7 @@ For example, `headless.rs` separately parses:
 
 And `run_single_turn(...)` passes a dedicated `HeadlessOptions` structure instead of reusing the TUI path wholesale.
 
-That strongly suggests Grok Build does **not** assemble one universal prompt/runtime envelope for every surface.
+That strongly suggests Grok Build assembles different prompt/runtime envelopes for different surfaces.
 
 ## The Best Mental Model
 
@@ -128,8 +128,8 @@ That matches what the crate structure is hinting at.
 
 ## Key Takeaways
 
-- model choice and reasoning settings are managed explicitly, not implicitly
+- model choice and reasoning settings are managed explicitly
 - tool definitions are treated as real prompt-budget consumers
 - code navigation has its own structured substrate via `xai-codebase-graph`
-- memory is a separate indexed context layer, not just transcript persistence
+- memory is a separate indexed context layer with its own retrieval machinery
 - context assembly appears to differ by execution surface

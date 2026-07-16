@@ -3,7 +3,7 @@ title: Grok Build — Under the Hood
 description: A source-backed deep dive into what actually makes Grok Build interesting.
 template: splash
 hero:
-  tagline: Not just “what a harness contains” — what Grok Build does differently, and why those choices matter.
+  tagline: What Grok Build does differently, and why those choices matter.
   actions:
     - text: Start Reading
       link: /grok-build-deep-dive/intro/
@@ -22,14 +22,14 @@ import ChapterCard from '../../components/ChapterCard.astro';
 <div class="chapter-grid">
   <ChapterCard title="1. Architecture Overview" icon="🏗️" href="/grok-build-deep-dive/chapters/01-architecture-overview/" description="The important high-level point: this is a layered harness, but the interesting part is which layers Grok Build takes unusually seriously." />
   <ChapterCard title="2. Startup & Entry Points" icon="🚪" href="/grok-build-deep-dive/chapters/02-startup-entry-points/" description="Startup reveals the real product shape: leader mode, managed policy, reconnect logic, and several runtime surfaces behind one binary." />
-  <ChapterCard title="3. The Runtime Loop" icon="🔄" href="/grok-build-deep-dive/chapters/03-runtime-loop/" description="Why Grok Build looks built for long-lived orchestration, not just prompt/response chat." />
+  <ChapterCard title="3. The Runtime Loop" icon="🔄" href="/grok-build-deep-dive/chapters/03-runtime-loop/" description="Why Grok Build looks built for long-lived orchestration and recoverable runtime work." />
   <ChapterCard title="4. Tool System" icon="🛠️" href="/grok-build-deep-dive/chapters/04-tool-system/" description="The most interesting early chapter: native tools, concise/hashline variants, and explicit Codex/OpenCode source ports." />
   <ChapterCard title="5. Prompting & Context Assembly" icon="🧾" href="/grok-build-deep-dive/chapters/05-prompting-context-assembly/" description="How model capabilities, code graphs, memory, and tool budgets likely shape the context envelope." />
   <ChapterCard title="6. Memory, Sessions & State" icon="🧠" href="/grok-build-deep-dive/chapters/06-memory-sessions-state/" description="Why Grok Build’s rewind checkpoints and layered state model are more interesting than generic “memory” talk." />
   <ChapterCard title="7. File Access, Uploads & Trust" icon="📂" href="/grok-build-deep-dive/chapters/07-file-access-uploads-trust/" description="The local authority boundary: permissions, folder trust, uploads, and where machine access is really mediated." />
   <ChapterCard title="8. TUI, Headless Mode & ACP" icon="🖥️" href="/grok-build-deep-dive/chapters/08-tui-headless-acp/" description="One runtime, several real clients: full-screen UI, scripting path, ACP bridge, and leader-connected operation." />
-  <ChapterCard title="9. Network, Auth & Managed Config" icon="🌐" href="/grok-build-deep-dive/chapters/09-network-auth-managed-config/" description="Why the source reads like a managed product client with per-principal policy, not a purely local assistant." />
-  <ChapterCard title="10. Security Boundaries & Failure Modes" icon="🔒" href="/grok-build-deep-dive/chapters/10-security-boundaries-failure-modes/" description="Where to audit next if you care about reality rather than UI assurances." />
+  <ChapterCard title="9. Network, Auth & Managed Config" icon="🌐" href="/grok-build-deep-dive/chapters/09-network-auth-managed-config/" description="Why the source reads like a managed product client with per-principal policy and fleet-level control." />
+  <ChapterCard title="10. Security Boundaries & Failure Modes" icon="🔒" href="/grok-build-deep-dive/chapters/10-security-boundaries-failure-modes/" description="Where to audit next if you care about the real system boundaries and failure points." />
 </div>
 
 <style>{`

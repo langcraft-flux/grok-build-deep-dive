@@ -1,6 +1,6 @@
 ---
 title: Tool System
-description: "The clearest early differentiator: Grok Build does not just have tools; it has multiple tool languages, including imported ones."
+description: "The clearest early differentiator: Grok Build has multiple tool languages, including imported ones."
 ---
 
 This is the first chapter where the repo gets properly interesting.
@@ -19,7 +19,7 @@ pub mod codex;
 pub mod opencode;
 ```
 
-That is not a normal arrangement.
+That is an unusual arrangement.
 
 A simpler harness would expose one internal tool schema and call it a day. Grok Build instead appears to support several distinct tool surfaces:
 
@@ -29,7 +29,7 @@ A simpler harness would expose one internal tool schema and call it a day. Grok 
 - Codex-derived tools
 - OpenCode-derived tools
 
-The strategic implication is strong: **tool UX is considered a competitive surface, not just an internal API.**
+The strategic implication is strong: **tool UX is considered a competitive surface in its own right.**
 
 ## Difference #2: The Native Grok Build Surface Is Broad and Opinionated
 
@@ -53,7 +53,7 @@ pub mod web_fetch;
 pub mod web_search;
 ```
 
-What is notable here is not just the presence of file/shell tools. It is the degree to which **workflow control itself has been toolized**.
+What stands out here is the degree to which **workflow control itself has been toolized**.
 
 Examples:
 
@@ -62,9 +62,9 @@ Examples:
 - long-running work is a tool surface (`task`, `monitor`, `kill_task`, `scheduler`)
 - asking the human something is a tool surface (`ask_user_question`)
 
-That tells you Grok Build is not only giving the model actions on the world. It is giving it actions on the **interaction protocol**.
+That tells you Grok Build gives the model actions on the **interaction protocol** as well as on the world.
 
-## Difference #3: The “Concise” Variant Proves This Is About Interaction Design, Not Capability
+## Difference #3: The “Concise” Variant Proves This Is About Interaction Design
 
 `grok_build_concise` exports only:
 
@@ -74,7 +74,7 @@ pub mod read_file;
 pub mod search_replace;
 ```
 
-That is fascinating because it suggests the reduced surface is not about new capability. It is about **changing the language and pressure of interaction**.
+That is fascinating because it suggests the reduced surface is about **changing the language and pressure of interaction**.
 
 Same rough powers, different tool envelope.
 
@@ -90,7 +90,7 @@ in-tree source ports (including openai/codex and sst/opencode tool implementatio
 
 This is the line that made me stop too.
 
-Because once you know that, the repo starts reading differently. Grok Build is not just inspired by outside products. It is willing to **vendor their interaction surfaces into the codebase** and treat them as first-class implementations.
+Because once you know that, the repo starts reading differently. Grok Build is willing to **vendor outside interaction surfaces into the codebase** and treat them as first-class implementations.
 
 That raises genuinely interesting questions:
 
@@ -113,7 +113,7 @@ pub struct ToolRegistryBuilder
 
 and the file mentions version-managed tools and canonical dispatch.
 
-So the picture is not “a bunch of tool modules.” It is:
+So the picture is bigger than “a bunch of tool modules.” It is:
 
 ```text
 tool registry
@@ -131,7 +131,7 @@ The right way to read this chapter is:
 ```text
 Grok Build treats tool interfaces as product surfaces.
 It keeps several alive at once.
-And it is pragmatic enough to import good ones rather than pretending to start from zero.
+And it is pragmatic enough to import good ones instead of pretending to start from zero.
 ```
 
 That is a real differentiator.
@@ -140,5 +140,5 @@ That is a real differentiator.
 
 - the tool layer is one of the clearest places where Grok Build is architecturally interesting
 - multiple coexisting tool dialects suggest active experimentation with agent interaction surfaces
-- workflow/protocol control is exposed as tools, not only world actions
+- workflow/protocol control is exposed as tools alongside world actions
 - the explicit Codex/OpenCode source ports are a major clue to the repo’s strategy and evolution

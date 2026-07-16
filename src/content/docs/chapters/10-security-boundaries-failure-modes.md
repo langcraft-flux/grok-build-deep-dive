@@ -3,7 +3,7 @@ title: Security Boundaries & Failure Modes
 description: Where Grok Build’s permission, trust, sandbox, and upload layers actually meet.
 ---
 
-A repo like this should not be judged by whether it has a permission dialog. It should be judged by where the real boundaries live and how many layers must compose correctly.
+A repo like this should be judged by where the real boundaries live and how many layers must compose correctly.
 
 ## The Important Security Layers Are Separate
 
@@ -101,7 +101,7 @@ The code in `upload/trace.rs` clearly distinguishes:
 
 That means a serious audit cannot stop at “is there a shell sandbox?” It also has to ask **what gets sent out, when, and under which failure conditions**.
 
-## The Repo’s Security Story Is Layered, Not Absolute
+## The Repo’s Security Story Is Layered
 
 The best first-pass reading is:
 
@@ -113,7 +113,7 @@ tool request
   → possible upload/trace side effects
 ```
 
-That layered design is promising, but it also means the sharp edges are likely to show up at **layer boundaries**, not inside any single module.
+That layered design is promising, but it also means the sharp edges are likely to show up at **layer boundaries**.
 
 ## The Most Important Failure Modes To Audit Next
 
@@ -129,7 +129,7 @@ Those are the places where user expectations and implementation reality most oft
 
 ## Key Takeaways
 
-- Grok Build has real security subsystems, not only UI affordances
+- Grok Build has real security subsystems behind the UI affordances
 - the key question is how permission, trust, sandbox, and upload layers compose
 - trust transitions and upload paths are especially important audit targets
-- the most likely surprises live at boundaries between layers, not in one obvious file
+- the most likely surprises live at boundaries between layers
