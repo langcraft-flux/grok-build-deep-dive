@@ -1,6 +1,6 @@
 ---
 title: Security Boundaries & Failure Modes
-description: "Grok Build’s security story lives in the composition of permission policy, folder trust, sandboxing, and upload behavior rather than in any one visible gate."
+description: "Grok Build’s security story lives in the composition of permission policy, folder trust, sandboxing, and upload behavior."
 ---
 
 A security chapter is only useful if it identifies where the real enforcement boundaries are and where those boundaries can drift apart.
@@ -26,18 +26,18 @@ That matters because an approval system only protects the user if the classified
 
 This is why the presence of shell-command splitting is such a high-signal detail. Shells can hide complexity behind chaining, quoting, subshells, and expansions. A mature permission engine needs to reason about that structure or its guarantees become fuzzy.
 
-So one of the most important questions in this repo is not merely "are there permission prompts?" It is "how precisely does the system model the action it is about to allow?"
+So one of the most important questions in this repo is: "how precisely does the system model the action it is about to allow?"
 
 ## Folder trust changes the effective environment
 
-Folder trust matters because it is not simply a UX preference. It appears to influence which repo config, MCP project scope, and local behavior become active.
+Folder trust matters because it appears to influence which repo config, MCP project scope, and local behavior become active.
 
 That means trust transitions are security-sensitive in two directions:
 
 - granting trust can expand the effective operating environment
 - revoking trust needs to invalidate stale assumptions in long-lived sessions
 
-The comments about stale-untrust bugs are therefore a very good sign. They show the authors understand that trust state has to be refreshed from durable truth, not merely cached in memory and hoped for.
+The comments about stale-untrust bugs are therefore a very good sign. They show the authors understand that trust state has to be refreshed from durable truth.
 
 ## Sandboxing constrains execution after policy says yes
 
@@ -57,7 +57,7 @@ That is important because product trust usually depends on both stages:
 
 If those diverge, user expectations break.
 
-## Upload paths are part of the security boundary, not a separate concern
+## Upload paths are part of the security boundary
 
 A lot of audits focus heavily on local execution and underweight outbound state movement.
 
@@ -117,7 +117,7 @@ Those are the places where implementation detail most directly determines user t
 
 The cleanest summary is this:
 
-Grok Build’s security story is not a single gate. It is a composed system where policy, trust, execution constraints, and outbound data paths all have to align.
+Grok Build’s security story is a composed system where policy, trust, execution constraints, and outbound data paths all have to align.
 
 That is a stronger architecture than pure UI confirmation, but it also raises the bar for getting the seams right.
 
@@ -127,4 +127,4 @@ That is a stronger architecture than pure UI confirmation, but it also raises th
 - the most important audit question is how accurately those layers compose around real actions and real data flow
 - shell classification, trust transitions, and upload eligibility are especially high-signal areas
 - client surface differences matter because they change supervision and therefore the effective risk envelope
-- the most likely surprises live at boundary joins rather than inside any one subsystem
+- the most likely surprises live at boundary joins

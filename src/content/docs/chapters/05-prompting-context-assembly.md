@@ -5,7 +5,7 @@ description: "Prompt assembly in Grok Build appears to be a negotiated envelope 
 
 This chapter is where the repo starts to answer the question John actually asked: **what do the prompts seem to look like, and what is getting stuffed into them?**
 
-The source does not hand us one neat `system_prompt.txt`, which is actually informative. It suggests Grok Build builds prompts as a runtime product, not a static asset.
+The source never hands us one neat `system_prompt.txt`, which is actually informative. It suggests Grok Build builds prompts as a runtime product.
 
 ## The system prompt is parameterized from the outside
 
@@ -19,7 +19,7 @@ First, ACP session creation supports metadata fields for:
 
 Second, headless initialization explicitly passes `rules` and `systemPromptOverride` in `build_headless_init_request(...)`.
 
-That means the prompt envelope is meant to be configurable by the invoking surface. The system prompt is not a monolith. It is something the runtime can:
+That means the prompt envelope is meant to be configurable by the invoking surface. The runtime can:
 
 - extend
 - replace
@@ -44,7 +44,7 @@ That is already more dynamic than the usual harness story.
 - `best_of_n`
 - `allow_rules` / `deny_rules`
 
-That list tells you the effective prompt is probably not just "task text plus a fixed preamble."
+That list tells you the effective prompt is much richer than "task text plus a fixed preamble."
 
 It is more like:
 
@@ -57,7 +57,7 @@ It is more like:
 
 So when someone asks "what do the prompts look like?" a better answer is: **they look like a rendered policy-and-capability envelope around the task.**
 
-## Tool definitions are part of context, not a side channel
+## Tool definitions are part of context
 
 The repo explicitly estimates tool-definition token cost through helpers like `estimate_tool_definition_tokens`.
 
@@ -78,9 +78,9 @@ A broader tool surface gives the model more verbs but also makes the preamble he
 
 That is the kind of design pressure that explains why multiple tool dialects exist in the first place.
 
-## Code graph support suggests retrieval is structural, not purely lexical
+## Code graph support suggests structural retrieval
 
-`xai-codebase-graph` matters here because it implies that repository context is not assembled entirely through grep and raw file stuffing.
+`xai-codebase-graph` matters here because it implies that repository context uses structural retrieval alongside grep and raw file stuffing.
 
 The crate advertises high-performance code graph generation, and the surrounding workspace code manages those indexes for navigation features.
 
@@ -95,9 +95,9 @@ Because a code graph changes what the harness can retrieve:
 
 That is a much better substrate for building precise coding context than throwing a few pathname matches into the model and hoping.
 
-If Grok Build is actually using that structure well, the prompt can be built around **semantic neighborhoods in code**, not just text matches.
+If Grok Build is actually using that structure well, the prompt can be built around **semantic neighborhoods in code**.
 
-## Memory looks like retrieval infrastructure, not diary append
+## Memory looks like retrieval infrastructure
 
 The memory subsystem is also more substantial than the casual word "memory" suggests.
 
@@ -122,7 +122,7 @@ That matters because it means the prompt can pull from:
 - tool definitions
 - execution-surface-specific rules
 
-At that point the prompt is really a **composed workspace state**, not just chat history.
+At that point the prompt is really a **composed workspace state**.
 
 ## Surface-specific startup hints reveal prompt-adjacent priorities
 
@@ -132,13 +132,13 @@ The headless startup hints are especially revealing:
 - `skipGitStatus: true`
 - `skipProjectLayout: true`
 
-Those are not literally prompt text, but they shape what context gathering is considered worth doing.
+Those startup hints are outside the literal prompt text, but they still shape what context gathering is considered worth doing.
 
 In other words, different surfaces likely produce different prompt neighborhoods:
 
 - the pager can afford richer situational context because it assumes an interactive user
 - headless prefers tighter startup, fewer niceties, and a more task-bounded envelope
-- ACP/editor clients likely care about preserving session and tool continuity more than about reintroducing the entire project each time
+- ACP/editor clients likely care strongly about preserving session and tool continuity
 
 That is why I think prompt assembly is inseparable from client surface in this codebase.
 
@@ -173,8 +173,8 @@ Those are prompt-engineering decisions in the deepest sense: they shape the acti
 
 ## Key Takeaways
 
-- the prompt system appears to be dynamically rendered, not hard-coded as one static preamble
+- the prompt system appears to be dynamically rendered
 - client surfaces can append rules or fully override the system prompt
 - model choice, tool surface, permissions, output constraints, memory, and code context all appear to feed into the effective prompt envelope
 - tool definitions are treated as first-class prompt-budget consumers
-- the combination of memory retrieval and code-graph support suggests Grok Build is aiming for structured context assembly rather than simple transcript stuffing
+- the combination of memory retrieval and code-graph support suggests Grok Build is aiming for structured context assembly

@@ -7,11 +7,11 @@ This chapter matters because it answers a basic product question: **is Grok Buil
 
 The source leans strongly toward the second answer.
 
-## Identity is part of the normal runtime, not setup trivia
+## Identity is part of the normal runtime
 
 The auth subsystem includes credential providers, device code flow, OIDC support, auth modes, and lookup machinery.
 
-That matters because authentication is being treated as an ongoing part of the runtime model, not as a one-off login helper.
+That matters because authentication is being treated as an ongoing part of the runtime model.
 
 In practice, identity here appears to determine access to:
 
@@ -28,7 +28,7 @@ So the authenticated principal is shaping the environment the agent runs inside.
 
 That is a strong claim.
 
-It means the runtime can be steered by who you are, not only by what binary you installed. The code around locking, retries, sidecar syncing, and artifact removal makes it clear this is operational infrastructure, not decorative config sugar.
+It means the runtime can be steered by who you are as well as by what binary you installed. The code around locking, retries, sidecar syncing, and artifact removal makes it clear this is operational infrastructure.
 
 The product model seems to be:
 
@@ -45,13 +45,13 @@ The startup path validates requirements before proceeding and can tell the user 
 
 That matters because the executable is willing to let centrally provided policy veto local execution.
 
-This is one of the cleanest signs that Grok Build is built as a fleet-managed client. The user is not running in a purely sovereign local bubble. They are running inside a product whose operator can constrain acceptable versions and settings.
+This is one of the cleanest signs that Grok Build is built as a fleet-managed client. The product operator can constrain acceptable versions and settings.
 
 ## Auth and policy are intertwined in the runtime flow
 
-The runtime does more than log in and move on. It restores managed policy after auth and prefetch-related phases, which suggests identity and policy refresh are part of the normal execution lifecycle.
+The runtime restores managed policy after auth and prefetch-related phases, which suggests identity and policy refresh are part of the normal execution lifecycle.
 
-That matters because network identity is not bolted onto the edge. It participates in determining the effective runtime contract.
+That matters because network identity participates in determining the effective runtime contract.
 
 This likely affects:
 
@@ -66,7 +66,7 @@ That is how a managed product behaves.
 
 Startup installs Sentry and OpenTelemetry plumbing early, and the runtime threads client version information through config and execution paths.
 
-That matters because observability and version identity are not separate from the product. They are part of how the system understands itself in the field.
+That matters because observability and version identity are part of how the system understands itself in the field.
 
 Why is that important?
 
@@ -80,7 +80,7 @@ Because once you have:
 
 you need to know which version is running, what principal it belongs to, and what happened when things fail.
 
-That is fleet-thinking, not local-tool thinking.
+That is fleet-thinking.
 
 ## Auto-update belongs to the same story
 
@@ -103,7 +103,7 @@ A clean mental model is:
 4. execute with telemetry, version identity, and update logic still attached
 5. keep remote policy part of the normal runtime environment
 
-That is much more than a CLI that happens to call an API.
+That is a managed client with a substantial control plane.
 
 ## Why this matters
 

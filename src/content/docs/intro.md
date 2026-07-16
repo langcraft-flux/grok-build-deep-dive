@@ -32,9 +32,9 @@ So the emphasis is on:
 
 ## Boundaries
 
-- This is not a getting-started guide
-- It is not a chapter-by-chapter inventory of every crate
-- It is not a fan writeup pretending every module name is profound
+- This is a deep technical interpretation aimed at readers who already know the basics
+- It focuses on the most revealing seams and leaves full crate-by-crate coverage aside
+- It treats module names as clues only when the implementation earns it
 
 ## How this deep dive is being built
 
@@ -49,7 +49,7 @@ The repo is large, so this course is based on **targeted source inspection**. Th
 | 3 | [The Runtime Loop](/grok-build-deep-dive/chapters/03-runtime-loop) | Why sessions, subagents, and busyness tracking imply a long-lived orchestration runtime |
 | 4 | [Tool System](/grok-build-deep-dive/chapters/04-tool-system) | Why the mixed native/borrowed tool surfaces are one of the most interesting choices in the repo |
 | 5 | [Prompting & Context Assembly](/grok-build-deep-dive/chapters/05-prompting-context-assembly) | How models, tool budgets, code graphs, and memory likely assemble into context |
-| 6 | [Memory, Sessions & State](/grok-build-deep-dive/chapters/06-memory-sessions-state) | Why rewind checkpoints and layered persistence matter more than “memory” branding |
+| 6 | [Memory, Sessions & State](/grok-build-deep-dive/chapters/06-memory-sessions-state) | Why rewind checkpoints and layered persistence carry the real state story |
 | 7 | [File Access, Uploads & Trust](/grok-build-deep-dive/chapters/07-file-access-uploads-trust) | Where the real local authority and exfiltration boundaries seem to live |
 | 8 | [TUI, Headless Mode & ACP](/grok-build-deep-dive/chapters/08-tui-headless-acp) | How one runtime is exposed through several genuinely different clients |
 | 9 | [Network, Auth & Managed Config](/grok-build-deep-dive/chapters/09-network-auth-managed-config) | Why Grok Build looks like a fleet-managed product client |

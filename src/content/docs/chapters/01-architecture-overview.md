@@ -23,7 +23,7 @@ The binary’s real job is to:
 - enforce managed requirements
 - hand execution to richer subsystems
 
-So the binary is the composition root, not the product center.
+So the binary is the composition root.
 
 That is useful because it forces you to read deeper: the design bets live in the runtime, workspace, and tool layers.
 
@@ -31,7 +31,7 @@ That is useful because it forces you to read deeper: the design bets live in the
 
 `xai-grok-shell` appears to hold the long-lived execution model: sessions, auth, uploads, orchestration, leader logic, and runtime policy.
 
-That boundary matters because it tells you Grok Build treats agent execution as more than a chat loop. The runtime is responsible for:
+That boundary matters because it tells you Grok Build treats agent execution as a long-lived runtime concern. The runtime is responsible for:
 
 - keeping sessions alive across different clients
 - preserving work through disconnects and restarts
@@ -39,13 +39,13 @@ That boundary matters because it tells you Grok Build treats agent execution as 
 - coordinating subagents and background work
 - interacting with the local authority boundary safely
 
-A harness that expected only one-shot prompt/response flows would not need that much runtime weight.
+That much runtime weight fits a product built for long-lived, interruptible work.
 
 ## The workspace crate tells you where the real local boundary lives
 
 `xai-grok-workspace` is one of the most important clues in the repo because it appears to centralize files, trust, permissions, recovery, and workspace operations.
 
-That tells you the product does not want local authority smeared across random tools and client code. It wants a dedicated layer where questions like these get answered:
+That tells you the product wants a dedicated layer where questions like these get answered:
 
 - which files are visible in this session?
 - which folders are trusted?
@@ -57,9 +57,9 @@ That architectural decision matters because local machine authority is one of th
 
 ## Tooling gets its own platform because action-language design matters
 
-`xai-grok-tools` is not just a bag of handlers. It is its own platform boundary.
+`xai-grok-tools` is its own platform boundary.
 
-That matters because tool definitions are doing more than wiring actions to code. They shape:
+That matters because tool definitions shape:
 
 - what the model perceives as possible
 - how much prompt budget is consumed before the task begins
@@ -87,13 +87,13 @@ From that one decision, a lot follows:
 - editor/ACP integrations can behave like clients of an existing runtime world
 - session continuity and shared codebase state can live above any one process
 
-So the leader is not a small extension. It is the thing that makes the rest of the architecture cohere.
+So the leader is the thing that makes the rest of the architecture cohere.
 
 ## Explicit borrowing is part of the architecture story
 
 The licensing and tool-implementation structure make clear that Grok Build ports interaction surfaces from Codex and OpenCode.
 
-That matters because it tells you the product is evolving through comparison and adaptation, not through a pure greenfield philosophy.
+That matters because it tells you the product is evolving through comparison and adaptation.
 
 Architecturally, that means the repo is set up to support:
 

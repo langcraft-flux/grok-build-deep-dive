@@ -35,7 +35,7 @@ The checkpoint files live under the session tree so they travel with per-turn ro
 - disk is the durable mirror
 - restored sessions can rehydrate checkpoints from disk-backed state
 
-That design matters because it treats rewind as real runtime state with a durable artifact, not as a UI affordance.
+That design matters because it treats rewind as real runtime state with a durable artifact.
 
 ## Why storing checkpoints inside the working tree is smart
 
@@ -48,7 +48,7 @@ That gives the system a path toward:
 - prompt-level rewind
 - sandbox restore continuity
 - replayable session history tied to actual work artifacts
-- future recovery flows that use more than raw transcript text
+- future recovery flows that use richer state than raw transcript text
 
 This is one of the places where the repo stops feeling like a chat product and starts feeling like an execution environment.
 
@@ -76,7 +76,7 @@ The long-term memory subsystem includes embeddings, indexing, query expansion, s
 
 That suggests the memory layer is designed as a search-and-retrieval pipeline over stored artifacts, with indexing and query handling doing real work before anything reaches the model.
 
-That matters because it prevents a common conceptual mistake: retrieval memory is not the same thing as session durability.
+That matters because it prevents a common conceptual mistake: retrieval memory and session durability solve different problems.
 
 A session can be durable without any semantic memory search. A memory layer can exist without guaranteeing resumable execution. Grok Build seems to understand that distinction.
 
@@ -124,4 +124,4 @@ Even in its current form, though, the design intent is clear enough to matter.
 - `checkpoint_store.rs` is one of the highest-signal files in the repo because it turns rewind into a durable session artifact
 - placing checkpoints inside the session working tree is a concrete strategy for surviving sandbox restore and preserving prompt-level state
 - actor-based chat state gives the conversation layer explicit operational structure
-- the overall state model is aimed at durable, recoverable agent work rather than simple transcript persistence
+- the overall state model is aimed at durable, recoverable agent work

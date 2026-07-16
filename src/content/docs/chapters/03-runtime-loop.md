@@ -42,7 +42,7 @@ It shows the runtime has already crossed from “agent loop” into systems terr
 
 This is exactly the kind of problem mature runtimes solve.
 
-## Subagents are part of runtime semantics, not a prompt trick
+## Subagents are part of runtime semantics
 
 The subagent coordinator tracks spawning, querying, cancellation, active state, outstanding work, and type validation.
 
@@ -92,7 +92,7 @@ Once you build that kind of shared runtime, session continuity becomes the centr
 
 Even outside the subagent system, the runtime and surrounding tooling clearly expect background tasks, monitoring, and delayed completion.
 
-That matters because it changes what a “turn” means. A turn is no longer just:
+That matters because it changes what a “turn” means. A turn can involve:
 
 1. think
 2. call a tool
@@ -105,7 +105,7 @@ It can also involve:
 - receiving callbacks or state changes later
 - preserving enough context to make those later events legible
 
-That is a runtime for workflows, not just replies.
+That is a runtime for workflows.
 
 ## The runtime’s real product job
 

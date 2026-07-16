@@ -5,11 +5,11 @@ description: "Grok Build exposes one runtime through several clients, but those 
 
 This chapter matters because it answers a question that the repo keeps raising: **what exactly changes between the pager, headless mode, and ACP/editor integrations?**
 
-The answer is more substantial than "one has a UI and the others do not."
+The answer is more substantial than a simple UI/no-UI split.
 
 ## The pager is the richest interactive client
 
-`xai-grok-pager/src/app/mod.rs` is interesting because it reads like a real client shell, not a rendering layer bolted onto the runtime.
+`xai-grok-pager/src/app/mod.rs` is interesting because it reads like a real client shell.
 
 The pager owns things like:
 
@@ -56,7 +56,7 @@ The startup hints make the goal even clearer:
 
 This is the behavior of a surface trying to start fast, do the job, and return something machine-consumable.
 
-So headless is not "pager minus drawing." It is the product’s automation-facing API in CLI form.
+So headless is the product’s automation-facing API in CLI form.
 
 ## The biggest difference is where the human is expected to sit
 
@@ -105,7 +105,7 @@ A good way to understand the surfaces is to ask: who is expected to approve risk
 - In headless, the user may have predeclared permissions or chosen a mode like yolo/bypass.
 - In ACP/editor use, permission requests may need to cross the bridge back to the host and then into the human’s UI.
 
-That makes permissions part of the client contract, not just a runtime afterthought.
+That makes permissions part of the client contract.
 
 This is why the comment about TUI-only permission soft-defaults matters so much. The team is explicitly protecting surface-specific expectations.
 
@@ -134,7 +134,7 @@ Because the leader owns the shared workspace/resource side, multiple clients can
 - workspace control commands
 - possibly reconnecting clients after transient failure
 
-That architecture makes the client surfaces feel more like views and control channels over a shared system, rather than isolated programs that happen to share code.
+That architecture makes the client surfaces feel like views and control channels over a shared system.
 
 ## The practical reading
 
@@ -153,4 +153,4 @@ That is much more interesting than a list of modes.
 - headless is designed as a bounded automation surface, with explicit controls for prompt shaping, permissions, output, and completion behavior
 - ACP is a serious session bridge with reconnect and permission-routing implications
 - the differences between surfaces track differences in supervision, recovery, and product intent
-- leader mode is what makes these surfaces feel like clients over one runtime rather than separate standalone tools
+- leader mode is what makes these surfaces feel like clients over one runtime

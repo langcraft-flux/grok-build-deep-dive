@@ -5,13 +5,13 @@ description: "The real local power of Grok Build lives at the boundary where fil
 
 If you want to understand what Grok Build can really do on a machine, this is one of the most important chapters.
 
-The main reason is simple: local authority is not one thing here. It is a layered interaction between workspace views, trust state, permission policy, and upload behavior.
+The main reason is simple: local authority here is a layered interaction between workspace views, trust state, permission policy, and upload behavior.
 
 ## The workspace crate looks like the gatekeeper for local authority
 
 `xai-grok-workspace` describes itself as the core workspace library for filesystem, VCS, permissions, tool config, and subsystem wiring.
 
-That matters because it suggests the product has a dedicated layer where local access decisions can be made coherently instead of being spread across tools and clients.
+That matters because it suggests the product has a dedicated layer where local access decisions can be made coherently.
 
 This boundary likely decides or influences:
 
@@ -37,7 +37,7 @@ In practice, that means the product expects scenarios like:
 
 This is much deeper than a one-time modal saying "trust this folder?"
 
-## Permissions are a runtime policy engine, not a simple prompt gate
+## Permissions are a runtime policy engine
 
 The permission subsystem includes policy compilation, prompting, resolution, rule parsing, types, and shell-command splitting.
 
@@ -51,13 +51,13 @@ That matters because permission behavior depends on several stages working toget
 
 The presence of `bash_command_splitting` is especially interesting because shell permissions become dangerous when the thing you think you approved and the thing that actually executes diverge.
 
-So the permission layer here is trying to reason about command structure, not just binary allow/deny state.
+So the permission layer here is trying to reason about command structure.
 
 ## Session-scoped filesystem views suggest access is contextualized
 
 The runtime imports things like `AcpSessionFs`, `LocalFs`, and `CodebaseIndexManager`.
 
-That matters because file access appears to be filtered through session-aware views rather than raw ambient disk access.
+That matters because file access appears to be filtered through session-aware views.
 
 This likely gives the system room to express distinctions like:
 
@@ -91,7 +91,7 @@ That is the right way to think about a coding-agent harness.
 
 The presence of codebase indexing near these boundaries is also interesting.
 
-A code index is not only a convenience feature. It changes how much of the repo the runtime can traverse and summarize efficiently. That means indexing quietly amplifies the practical reach of the agent within the trusted workspace.
+A code index goes beyond convenience. It changes how much of the repo the runtime can traverse and summarize efficiently. That means indexing quietly amplifies the practical reach of the agent within the trusted workspace.
 
 So file access here is tied to:
 
@@ -119,7 +119,7 @@ That is much richer than "tool calls a file API."
 
 You asked for why these modules matter. This is why.
 
-The interesting thing is not that there is a permission module and an upload module. The interesting thing is that together they define the real operational boundary between:
+The interesting thing is that the permission module and the upload module together define the real operational boundary between:
 
 - private local state
 - trusted working state

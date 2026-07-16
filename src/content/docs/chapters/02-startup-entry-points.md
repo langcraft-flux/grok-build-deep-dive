@@ -8,8 +8,8 @@ Startup is one of the best places to read a harness because it shows what the pr
 In Grok Build, startup tells you three important things immediately:
 
 1. this is built for **long-lived sessions that can fail in the middle**
-2. the product expects a **leader/client split**, not one process owning everything locally
-3. "headless" is a **different execution surface with different guarantees**, not a thin wrapper over the pager
+2. the product expects a **leader/client split** with shared runtime state above any one local process
+3. "headless" is a **different execution surface with different guarantees**
 
 ## Leader mode is the architecture boundary
 
@@ -21,7 +21,7 @@ The strongest clue is the workspace command itself:
 `grok workspace` requires leader mode (the workspace is shared via the leader).
 ```
 
-That line is doing real conceptual work. It means the workspace is not treated as "whatever directory this process happens to be in." It is treated as a **shared service exported by the leader**.
+That line is doing real conceptual work. It defines the workspace as a **shared service exported by the leader**.
 
 That has big consequences:
 
@@ -29,9 +29,9 @@ That has big consequences:
 - the leader can own indexing, session continuity, and shared state
 - clients can come and go without redefining the whole world each time
 
-So leader mode is not a convenience switch. It is the point where Grok Build starts behaving like a runtime with clients attached to it.
+So leader mode is the point where Grok Build starts behaving like a runtime with clients attached to it.
 
-## Reconnect is implemented as state replay, not blind retry
+## Reconnect is implemented as state replay
 
 The most revealing part of `main.rs` is the stdio reconnect machinery.
 
@@ -43,7 +43,7 @@ The code caches enough ACP state to rebuild the session after the leader disappe
 - per-session MCP server configuration
 - the last active session id
 
-When reconnect happens, `replay_acp_state_after_reconnect(...)` does not merely reopen a socket. It re-sends initialization, replays session loads, restores as many sessions as it can, and then emits `x.ai/leader_reconnected` so the external client knows which restored session to treat as primary.
+When reconnect happens, `replay_acp_state_after_reconnect(...)` re-sends initialization, replays session loads, restores as many sessions as it can, and then emits `x.ai/leader_reconnected` so the external client knows which restored session to treat as primary.
 
 That is a meaningful design choice. A weaker implementation would treat leader loss as terminal and make the editor or calling client start over. Grok Build treats reconnect as a **recoverable control-plane failure**.
 
@@ -65,7 +65,7 @@ This is the startup behavior of something that expects to run for a while, accum
 
 The other interesting file is `xai-grok-pager/src/headless.rs`.
 
-The obvious read of headless mode is: send one prompt, print one answer, exit. The code says it is more than that.
+At first glance, headless mode looks like: send one prompt, print one answer, exit. The code shows a much richer execution contract.
 
 `HeadlessOptions` includes:
 
@@ -99,9 +99,9 @@ Headless initialization sends metadata including:
 
 That means headless is trying to minimize UI-oriented setup work and push the system toward fast, deterministic task execution. It also confirms that prompt construction is surface-sensitive: the caller can inject extra rules or replace the system prompt entirely.
 
-So when John asks what the prompts look like, the first answer is: **they are not fixed.** They are parameterized by execution surface, rules, toolset, model choice, and sometimes a full prompt override.
+So when John asks what the prompts look like, the first answer is: **they are parameterized by execution surface, rules, toolset, model choice, and sometimes a full prompt override.**
 
-## Policy differences are deliberate, not incidental
+## Policy differences are deliberate
 
 The comment in `headless.rs` about permission defaults is one of the clearest signs of product intent:
 
@@ -110,7 +110,7 @@ The comment in `headless.rs` about permission defaults is one of the clearest si
 // headless runs must not change permission behavior on a remote flag flip.
 ```
 
-That tells you the team does not think TUI and headless are equivalent trust environments.
+That tells you the team sees TUI and headless as different trust environments.
 
 A full-screen interactive client can tolerate softer defaults because the human is present and can intervene. A non-interactive invocation has a very different risk profile. So the code explicitly refuses to let a remote default for one surface silently change the permission behavior of another.
 
@@ -135,4 +135,4 @@ That is why startup matters so much in Grok Build. It is the composition root fo
 - reconnect is implemented as explicit ACP state replay, which makes session recovery a first-class behavior
 - headless mode is an automation-oriented surface with its own prompt, permission, and output controls
 - prompt construction is surface-sensitive and can be modified with rules or full overrides at startup
-- the startup path reads like the front door to a managed runtime, not a thin launcher for a TUI
+- the startup path reads like the front door to a managed runtime
