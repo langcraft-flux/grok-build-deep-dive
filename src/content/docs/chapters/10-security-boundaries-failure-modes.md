@@ -1,135 +1,130 @@
 ---
 title: Security Boundaries & Failure Modes
-description: Where Grok Build’s permission, trust, sandbox, and upload layers actually meet.
+description: "Grok Build’s security story lives in the composition of permission policy, folder trust, sandboxing, and upload behavior rather than in any one visible gate."
 ---
 
-A repo like this should be judged by where the real boundaries live and how many layers must compose correctly.
+A security chapter is only useful if it identifies where the real enforcement boundaries are and where those boundaries can drift apart.
 
-## The Important Security Layers Are Separate
+That is the right way to read Grok Build.
 
-The highest-signal modules are spread across three crates:
+## The repo splits security-relevant authority across several layers on purpose
 
-### Workspace boundary
+The source separates at least four important layers:
 
-`xai-grok-workspace` exports:
+- **permission policy** — whether an action should be allowed, denied, or escalated
+- **folder trust** — whether a working directory is considered trusted and which config scope is activated
+- **sandbox/runtime constraints** — what the process can actually do when it runs
+- **upload/trace behavior** — what data and artifacts can leave the local environment
 
-- `permission`
-- `folder_trust`
-- `file_system`
-- `recovery`
+That separation is healthy because each layer solves a different problem. It also creates the main audit challenge: the real behavior emerges from their composition.
 
-### Runtime boundary
+## Permission logic is only as good as its action classification
 
-`xai-grok-shell` adds:
+The permission subsystem includes rule parsing, resolution, prompting, policy compilation, and shell-command handling.
 
-- agent-side `folder_trust`
-- upload tracing and artifact handling
-- session and tool orchestration
+That matters because an approval system only protects the user if the classified action matches the executed action closely enough.
 
-### Sandbox boundary
+This is why the presence of shell-command splitting is such a high-signal detail. Shells can hide complexity behind chaining, quoting, subshells, and expansions. A mature permission engine needs to reason about that structure or its guarantees become fuzzy.
 
-`xai-grok-sandbox` exports a dedicated sandbox subsystem, including:
+So one of the most important questions in this repo is not merely "are there permission prompts?" It is "how precisely does the system model the action it is about to allow?"
 
-```rust
-pub struct SandboxManager
-pub fn is_active() -> bool
-pub fn configured_profile_name() -> Option<&'static str>
-pub fn should_restrict_child_network() -> bool
-pub fn should_auto_allow_bash() -> bool
-pub fn log_violation(target: &str, operation: &str)
-```
+## Folder trust changes the effective environment
 
-That is exactly the kind of surface you want to see if the client claims to constrain local effects.
+Folder trust matters because it is not simply a UX preference. It appears to influence which repo config, MCP project scope, and local behavior become active.
 
-## Permissions Are Rich Enough To Be Dangerous If Misread
+That means trust transitions are security-sensitive in two directions:
 
-The permission subsystem includes:
+- granting trust can expand the effective operating environment
+- revoking trust needs to invalidate stale assumptions in long-lived sessions
 
-```rust
-mod policy;
-mod prompter;
-pub mod resolution;
-pub mod rules;
-pub mod bash_command_splitting;
-```
+The comments about stale-untrust bugs are therefore a very good sign. They show the authors understand that trust state has to be refreshed from durable truth, not merely cached in memory and hoped for.
 
-and exports types like:
+## Sandboxing constrains execution after policy says yes
 
-```rust
-CompiledPolicy
-PermissionHandle
-PermissionState
-PermissionEvent
-```
+The sandbox layer matters because policy approval and actual execution are separate concerns.
 
-That is good news in one sense: there is a real decision engine here.
+A permission engine may decide a command is acceptable. The sandbox then determines:
 
-But it also means the real behavior depends on **composition**:
+- which filesystem/network capabilities the process really gets
+- whether child network access is restricted
+- whether specific profiles imply auto-allow behavior for some flows
+- how violations are logged and surfaced
 
-- policy compilation
-- rule parsing
-- shell command classification/splitting
-- prompting behavior
-- auto mode
-- client type
+That is important because product trust usually depends on both stages:
 
-This is where subtle mismatches can hide.
+1. correct decision about what should happen
+2. correct enforcement of what can happen
 
-## Folder Trust Is Another Sharp Edge
+If those diverge, user expectations break.
 
-The comments in `agent/folder_trust.rs` explicitly worry about stale cache behavior and stale-untrust security bugs. That is exactly the right thing to worry about.
+## Upload paths are part of the security boundary, not a separate concern
 
-It also means trust transitions are an area worth auditing closely, because they sit between:
+A lot of audits focus heavily on local execution and underweight outbound state movement.
 
-- persisted local trust state
-- repo-specific config
-- managed MCP project scope
-- runtime session behavior
+That would be a mistake here.
 
-## Uploads Are a Distinct Risk Surface
+The upload tracing code distinguishes methods, failures, session-state uploads, metadata uploads, and sandbox telemetry. That means the runtime has deliberate pathways for local/session-derived data to leave the machine or the sandbox boundary.
 
-Because uploads are first-class runtime behavior, they are also a first-class failure mode.
+So the security question expands to include:
 
-The code in `upload/trace.rs` clearly distinguishes:
+- what is collected
+- what is eligible for upload
+- what triggers outbound transfer
+- what happens on failure or retry
+- how much of this is surface-dependent or policy-dependent
 
-- upload methods
-- upload failures
-- timeouts
-- session-state uploads
-- metadata uploads
-- sandbox telemetry
+This is exactly where many real-world product surprises happen.
 
-That means a serious audit cannot stop at “is there a shell sandbox?” It also has to ask **what gets sent out, when, and under which failure conditions**.
+## The sharp edges are mostly boundary problems
 
-## The Repo’s Security Story Is Layered
+The reason this chapter exists is that the most interesting failures are unlikely to be inside one neat function called `is_secure()`.
 
-The best first-pass reading is:
+They are more likely to happen where layers meet:
 
-```text
-tool request
-  → permission engine
-  → folder-trust state
-  → sandbox profile / runtime constraints
-  → possible upload/trace side effects
-```
+- permission classification versus actual shell behavior
+- trust revocation versus cached session state
+- sandbox profile expectations versus real child-process capabilities
+- upload eligibility versus user mental model of what stayed local
+- remote-managed defaults versus local-surface expectations
 
-That layered design is promising, but it also means the sharp edges are likely to show up at **layer boundaries**.
+That is the real audit map.
 
-## The Most Important Failure Modes To Audit Next
+## Headless, pager, and ACP likely shift the risk envelope
 
-If I were auditing this repo further, I would focus on:
+Another reason to care about composition is that the client surface changes supervision.
 
-1. shell command permission classification vs actual execution semantics
-2. trust revocation / re-read behavior across long-lived sessions
-3. upload triggers and artifact selection paths
-4. sandbox profile differences and child-network behavior
-5. interaction between local config, managed policy, and headless/TUI defaults
+- the pager has an attached human and interactive affordances
+- headless is more likely to run under predeclared policy and automation constraints
+- ACP/editor integrations may push prompts and approvals across another host boundary
 
-Those are the places where user expectations and implementation reality most often diverge.
+That means the same runtime subsystems can produce different practical risk depending on where the request originates and how much real-time human oversight exists.
+
+A system like this needs its defaults and boundaries to stay coherent across those surfaces.
+
+## What I would audit next
+
+If I were continuing the analysis, I would spend serious time on:
+
+1. how shell actions are parsed, classified, and matched against policy
+2. how trust grants and revocations propagate into already-running sessions
+3. which artifacts the upload layer can send and which policy gates apply
+4. how sandbox profiles differ in practice, especially around child network access
+5. where remote-managed settings can shift behavior differently across pager, headless, and ACP surfaces
+
+Those are the places where implementation detail most directly determines user trust.
+
+## The real security story
+
+The cleanest summary is this:
+
+Grok Build’s security story is not a single gate. It is a composed system where policy, trust, execution constraints, and outbound data paths all have to align.
+
+That is a stronger architecture than pure UI confirmation, but it also raises the bar for getting the seams right.
 
 ## Key Takeaways
 
-- Grok Build has real security subsystems behind the UI affordances
-- the key question is how permission, trust, sandbox, and upload layers compose
-- trust transitions and upload paths are especially important audit targets
-- the most likely surprises live at boundaries between layers
+- the main security-relevant layers are permission policy, folder trust, sandbox/runtime constraints, and upload behavior
+- the most important audit question is how accurately those layers compose around real actions and real data flow
+- shell classification, trust transitions, and upload eligibility are especially high-signal areas
+- client surface differences matter because they change supervision and therefore the effective risk envelope
+- the most likely surprises live at boundary joins rather than inside any one subsystem

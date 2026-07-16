@@ -1,135 +1,180 @@
 ---
 title: Prompting & Context Assembly
-description: How model choice, tool surface, memory, and code-nav seem to be assembled into runtime context.
+description: "Prompt assembly in Grok Build appears to be a negotiated envelope of model choice, tool surface, memory, code-nav, and surface-specific rules."
 ---
 
-The repo spreads context assembly across several crates, which is exactly what you would expect in a mature harness.
+This chapter is where the repo starts to answer the question John actually asked: **what do the prompts seem to look like, and what is getting stuffed into them?**
 
-## Model Context Is Actively Managed
+The source does not hand us one neat `system_prompt.txt`, which is actually informative. It suggests Grok Build builds prompts as a runtime product, not a static asset.
 
-`xai-grok-shell/src/agent/models.rs` defines a dedicated `ModelsManager`:
+## The system prompt is parameterized from the outside
 
-```rust
-pub struct ModelsManager
-```
+Two details matter immediately.
 
-The surrounding API makes its responsibilities clear:
+First, ACP session creation supports metadata fields for:
 
-- `available()`
-- `current_model_id()` / `set_current_model_id()`
-- `current_reasoning_effort()`
-- `model_supports_reasoning_effort()`
-- `model_supports_backend_search()`
-- `task_model_error(...)`
+- extra `rules` appended to the system prompt
+- `systemPromptOverride` as a full replacement
+- `agentProfile` selection
 
-That means model context is an actively managed runtime concern. The runtime tracks:
+Second, headless initialization explicitly passes `rules` and `systemPromptOverride` in `build_headless_init_request(...)`.
 
-- which models exist in the current catalog
-- what reasoning controls they support
-- whether backend search is available
-- whether a requested task/model combination is invalid
+That means the prompt envelope is meant to be configurable by the invoking surface. The system prompt is not a monolith. It is something the runtime can:
 
-## Tool Definitions Contribute to Prompt Cost
+- extend
+- replace
+- specialize by profile
+- vary by client surface
 
-`xai-chat-state/src/lib.rs` exports token-estimation helpers including:
+That is already more dynamic than the usual harness story.
 
-```rust
-estimate_system_message_tokens
-estimate_tool_definition_tokens
-estimate_tool_definitions_tokens
-```
+## Headless mode gives us the clearest view of prompt shaping
 
-That is a quietly important clue. The harness is explicitly aware that **tool definitions are part of prompt budget**.
+`headless.rs` is useful here because `HeadlessOptions` exposes many of the knobs that must feed into prompt construction or its surrounding execution contract:
 
-So prompt assembly likely involves choosing *which model* and *which tool surface* can fit and make sense together.
+- `rules`
+- `system_prompt_override`
+- `model`
+- `reasoning_effort`
+- `cli_tools`
+- `cli_disallowed_tools`
+- `json_schema`
+- `max_turns`
+- `self_verify`
+- `best_of_n`
+- `allow_rules` / `deny_rules`
 
-## Code Navigation Is a Real Context Substrate
+That list tells you the effective prompt is probably not just "task text plus a fixed preamble."
 
-`xai-codebase-graph` describes itself very directly:
+It is more like:
 
-```rust
-//! High-performance code graph generation using tree-sitter queries.
-```
+- a selected agent/profile
+- a selected model and reasoning mode
+- a selected tool dialect
+- a permission envelope
+- optional output constraints
+- optional extra rules or full prompt replacement
 
-It exports:
+So when someone asks "what do the prompts look like?" a better answer is: **they look like a rendered policy-and-capability envelope around the task.**
 
-```rust
-pub mod index_manager;
-pub mod navigation;
-pub mod scope_graph;
-pub mod types;
-```
+## Tool definitions are part of context, not a side channel
 
-and key types such as:
+The repo explicitly estimates tool-definition token cost through helpers like `estimate_tool_definition_tokens`.
 
-```rust
-ScopeGraphIndex
-Symbol
-build_scope_graph
-extract_symbols_fast
-```
+That sounds minor, but it is a big conceptual clue.
 
-This is a strong sign that Grok Build has a structured code-navigation substrate available for context building and navigation.
+It means Grok Build is aware that tools compete with everything else for space:
 
-## Memory Is a Separate Context Layer
+- system instructions
+- user task
+- retrieved memory
+- code snippets
+- prior transcript
+- hidden reasoning budget
 
-`xai-grok-memory` also describes itself plainly:
+So prompt assembly likely has to make real tradeoffs.
 
-```rust
-//! markdown-based memory storage layer
-//! stored under `~/.grok/memory/`
-//! gated behind `--experimental-memory`
-```
+A broader tool surface gives the model more verbs but also makes the preamble heavier. A concise tool surface may buy room for more repository context or more transcript history.
 
-And it exports subsystems like:
+That is the kind of design pressure that explains why multiple tool dialects exist in the first place.
 
-```rust
-pub mod embedding;
-pub mod index;
-pub mod query_expansion;
-pub mod search;
-pub mod storage;
-pub mod watcher;
-```
+## Code graph support suggests retrieval is structural, not purely lexical
 
-That suggests memory context, when enabled, looks like a searchable embedding/index pipeline.
+`xai-codebase-graph` matters here because it implies that repository context is not assembled entirely through grep and raw file stuffing.
 
-## Prompt Assembly Appears To Be Mode-Sensitive
+The crate advertises high-performance code graph generation, and the surrounding workspace code manages those indexes for navigation features.
 
-There are signs throughout the startup and headless code that context differs by surface.
+Why does that matter for prompts?
 
-For example, `headless.rs` separately parses:
+Because a code graph changes what the harness can retrieve:
 
-- allow rules
-- deny rules
-- permission mode
-- JSON schema output constraints
-- background waiting behavior
+- symbol definitions
+- references
+- scoped relationships
+- likely relevant files around a symbol or call path
 
-And `run_single_turn(...)` passes a dedicated `HeadlessOptions` structure instead of reusing the TUI path wholesale.
+That is a much better substrate for building precise coding context than throwing a few pathname matches into the model and hoping.
 
-That strongly suggests Grok Build assembles different prompt/runtime envelopes for different surfaces.
+If Grok Build is actually using that structure well, the prompt can be built around **semantic neighborhoods in code**, not just text matches.
 
-## The Best Mental Model
+## Memory looks like retrieval infrastructure, not diary append
 
-A good working model is:
+The memory subsystem is also more substantial than the casual word "memory" suggests.
 
-```text
-context assembly
-  = model capabilities
-  + selected tool surface
-  + session/chat state
-  + optional memory retrieval
-  + code-nav / codebase graph context
-  + mode-specific constraints (TUI vs headless vs ACP)
-```
+The modules include embeddings, indexing, query expansion, search, storage, and a watcher.
 
-That matches what the crate structure is hinting at.
+That implies a pipeline roughly like this:
+
+1. store markdown-ish memory artifacts
+2. index them
+3. expand or normalize queries
+4. retrieve candidate entries
+5. feed selected material into the model context
+
+So memory in this repo seems closer to a retrievable knowledge layer than to simple transcript persistence.
+
+That matters because it means the prompt can pull from:
+
+- current session state
+- prior session artifacts
+- curated memory
+- code graph context
+- tool definitions
+- execution-surface-specific rules
+
+At that point the prompt is really a **composed workspace state**, not just chat history.
+
+## Surface-specific startup hints reveal prompt-adjacent priorities
+
+The headless startup hints are especially revealing:
+
+- `nonInteractive: true`
+- `skipGitStatus: true`
+- `skipProjectLayout: true`
+
+Those are not literally prompt text, but they shape what context gathering is considered worth doing.
+
+In other words, different surfaces likely produce different prompt neighborhoods:
+
+- the pager can afford richer situational context because it assumes an interactive user
+- headless prefers tighter startup, fewer niceties, and a more task-bounded envelope
+- ACP/editor clients likely care about preserving session and tool continuity more than about reintroducing the entire project each time
+
+That is why I think prompt assembly is inseparable from client surface in this codebase.
+
+## The most likely prompt shape
+
+Based on the source, the most plausible mental model is something like this:
+
+1. choose agent/profile
+2. choose model and reasoning mode
+3. choose or filter a tool surface
+4. apply client-surface defaults and permission behavior
+5. optionally append custom rules or replace the system prompt
+6. gather session state, transcript, and maybe memory retrieval
+7. gather code context through file reads and possibly code-graph support
+8. impose output constraints such as JSON schema or max turns
+
+That is a much richer assembly process than the standard "system + user + tools" diagram people carry around.
+
+## Why this matters
+
+The reason I care about this chapter is that a lot of the repo’s distinctive behavior probably emerges here.
+
+If Grok Build feels different in practice, it may be because it is combining:
+
+- a particular tool language
+- a particular amount of prompt overhead
+- a particular retrieval substrate
+- a particular permission envelope
+- a particular execution surface
+
+Those are prompt-engineering decisions in the deepest sense: they shape the action world the model wakes up inside.
 
 ## Key Takeaways
 
-- model choice and reasoning settings are managed explicitly
-- tool definitions are treated as real prompt-budget consumers
-- code navigation has its own structured substrate via `xai-codebase-graph`
-- memory is a separate indexed context layer with its own retrieval machinery
-- context assembly appears to differ by execution surface
+- the prompt system appears to be dynamically rendered, not hard-coded as one static preamble
+- client surfaces can append rules or fully override the system prompt
+- model choice, tool surface, permissions, output constraints, memory, and code context all appear to feed into the effective prompt envelope
+- tool definitions are treated as first-class prompt-budget consumers
+- the combination of memory retrieval and code-graph support suggests Grok Build is aiming for structured context assembly rather than simple transcript stuffing

@@ -1,126 +1,134 @@
 ---
 title: The Runtime Loop
-description: The runtime is interesting for the kind of session continuity and orchestration it is built to protect.
+description: "The runtime matters because it is designed to keep agent work alive, trackable, and recoverable across updates, subagents, and client changes."
 ---
 
-Most coding-agent runtimes can be described in one dull sentence: they keep some conversation state, run some tools, and maybe spawn background work.
+A runtime chapter becomes interesting when it tells you what kinds of failure and continuity the system was built to handle.
 
-Grok Build’s runtime is more interesting where it reveals the failure modes it was designed around.
+Grok Build’s runtime keeps pointing to the same answer: **the product expects long-lived, interruptible work and wants to preserve it anyway.**
 
-## Difference #1: The Runtime Is Built Around Recoverable Session Objects
+## Sessions are treated as operational objects
 
-`xai-grok-shell/src/session/mod.rs` exports far more than transcript handling:
+The session layer in `xai-grok-shell` includes prompt queues, pending interactions, file-system coupling, persistence, fork behavior, and memory state.
 
-```rust
-pub mod pending_interaction;
-pub mod prompt_queue;
-pub mod memory_state;
-pub mod chat_persistence;
-pub mod file_system;
-pub mod fork;
-```
+That matters because the runtime is modeling a session as something with:
 
-That list suggests sessions are treated as **live operational objects** with:
+- work waiting to run
+- state waiting for human or client response
+- file-system context
+- persistence boundaries
+- branching or resume behavior
 
-- queued prompts
-- pending reverse interactions
-- persistence
-- file-system coupling
-- fork/branch behavior
+This is much closer to a live process model than to a transcript container.
 
-That is already a step beyond “chat history + current working directory.”
+## Busyness had to be modeled explicitly because transport signals were insufficient
 
-## Difference #2: The Runtime Explicitly Models Busyness So Updates Don’t Kill Live Work
+`agent/activity.rs` is one of the most valuable files in the repo because it describes a real production failure:
 
-The best single clue is probably `agent/activity.rs`.
+- relay traffic bypassed the path that marked the leader as busy
+- the leader looked idle
+- auto-update logic restarted it mid-turn
+- the visible symptom became dropped subagent results
 
-Its module docs explain a specific failure mode:
+The fix was to add `AgentActivity`, a send-safe view of in-flight work that can be read by update/relaunch logic outside the non-Send agent core.
 
-```text
-relay-driven leader ... always looked idle and got restarted mid-turn on every update —
-surfacing as "Subagent result channel dropped".
-```
+That detail matters a lot.
 
-The fix is structural. The runtime adds an `AgentActivity` abstraction so busyness is derived from **actual session state** instead of transport-level liveness:
+It shows the runtime has already crossed from “agent loop” into systems territory:
 
-```rust
-AgentActivity::is_busy
-AgentActivity::flush_all_sessions
-```
+- lifecycle management can interfere with real work
+- background and relay-driven execution complicate observability
+- the product needs an operational definition of work-in-progress that survives transport quirks
 
-That is one of the most interesting architectural details in the repo so far, because it shows the team hit a real systems problem:
+This is exactly the kind of problem mature runtimes solve.
 
-- updates and lifecycle management were racing against live agent work
-- transport signals were insufficient
-- the runtime needed a separate operational notion of “busy”
+## Subagents are part of runtime semantics, not a prompt trick
 
-That is the kind of thing you only build once the harness is doing real long-lived work.
+The subagent coordinator tracks spawning, querying, cancellation, active state, outstanding work, and type validation.
 
-## Difference #3: Subagents Are Integrated Deeply Enough To Affect Runtime Semantics
+That matters because subagents are being treated as managed runtime entities with their own lifecycle and accounting.
 
-`subagent_coordinator.rs` reads like serious orchestration support. It has explicit event handling for:
+In practical terms, this gives the runtime leverage over:
 
-```rust
-SubagentEvent::Spawn(...)
-SubagentEvent::Query(...)
-SubagentEvent::Cancel(...)
-SubagentEvent::ListActive(...)
-SubagentEvent::Outstanding(...)
-SubagentEvent::ValidateType(...)
-SubagentEvent::DescribeType(...)
-```
+- which subagent types are allowed
+- how outstanding delegated work is tracked
+- how results return into the parent flow
+- how cancellation and cleanup happen
+- how active work is surfaced to the client
 
-The interesting part is the way the runtime is built to:
+So subagents here are part of the scheduler/orchestrator model.
 
-- validate requested subagent types
-- track outstanding work
-- surface active subagents as runtime state
-- cancel by different targets
+That is much richer than “the model can ask another model to do something.”
 
-That is proper orchestration machinery.
+## The runtime distinguishes disappearance from completion
 
-## Difference #4: Session Lifecycle Is Designed Around “Removable Without Finalizing”
+The session lifecycle code separates removing a session from explicitly closing/finalizing it.
 
-`session_lifecycle.rs` exposes another subtle but important distinction:
+That distinction matters because long-lived systems often need intermediate states:
 
-```rust
-finalize_session_replica(...)
-remove_session(...)
-close_session_explicit(...)
-```
+- a session may leave the current runtime instance
+- a replica may get dropped or detached
+- a client may disconnect
+- the underlying work may still be resumable
 
-The comments make clear that “remove this session from the current runtime” and “this session is over” are separate states.
+When a system collapses all of that into “done” or “gone,” resumability becomes fragile. Grok Build appears to preserve those distinctions intentionally.
 
-That distinction matters for resumability. Grok Build is clearly preserving room for sessions to disappear from one runtime state while remaining resumable.
+That is a strong hint that session continuity is a core design goal.
 
-## Difference #5: The Runtime Is Shared Across Several Client Surfaces
+## The runtime is shared by several clients because the product model is larger than the TUI
 
-The entry functions in `agent/app.rs` are also telling:
+The runtime exposes entry paths for stdio/ACP-style use, headless execution, and leader-backed operation.
 
-```rust
-run_stdio_agent(...)
-run_headless(...)
-run_leader(...)
-```
+That matters because it means the core agent loop is being designed for reuse across:
 
-This reinforces a theme that shows up all over the repo: the runtime is organized around **session execution and orchestration**, then exposed through multiple clients.
+- the pager
+- headless automation
+- external ACP clients
+- leader-connected/shared-workspace flows
 
-## The More Interesting Runtime Summary
+Once you build that kind of shared runtime, session continuity becomes the central product asset. Clients become ways of attaching to it.
 
-The simplest good summary is:
+## Background work is part of the expected workload
 
-```text
-Grok Build's runtime is designed to keep work alive,
-recoverable, and observable across disconnects,
-updates, subagents, and surface changes.
-```
+Even outside the subagent system, the runtime and surrounding tooling clearly expect background tasks, monitoring, and delayed completion.
 
-That is more specific — and more interesting — than “it has sessions.”
+That matters because it changes what a “turn” means. A turn is no longer just:
+
+1. think
+2. call a tool
+3. answer
+
+It can also involve:
+
+- spawning work that outlives the immediate turn
+- waiting on monitored tasks
+- receiving callbacks or state changes later
+- preserving enough context to make those later events legible
+
+That is a runtime for workflows, not just replies.
+
+## The runtime’s real product job
+
+The cleanest reading of this code is that the runtime is trying to provide five things at once:
+
+- **continuity** — work survives disconnects and restarts
+- **observability** — active work can be seen and reasoned about
+- **delegation** — subagents and background tasks are real entities
+- **recoverability** — sessions can be replayed, resumed, or restored
+- **surface independence** — pager, headless, and ACP all sit on the same execution core
+
+That combination is why the runtime chapter matters.
+
+## Why this is one of the strongest parts of the repo
+
+A lot of public agent repos still read like tool wrappers around a sampler loop. Grok Build reads like a system that has already been forced to care about operational continuity.
+
+The `AgentActivity` fix, the session lifecycle distinctions, and the depth of subagent coordination are all evidence of the same thing: the harness is solving problems that only appear once agent work becomes long-running and failure-prone.
 
 ## Key Takeaways
 
-- the runtime’s session model is richer than transcript persistence
-- `AgentActivity` is a standout clue that the harness is solving real long-lived orchestration problems
-- subagents are integrated as runtime entities with explicit lifecycle handling
-- session removal vs true finalization is treated as an important distinction
-- the runtime is the shared core across TUI, headless, stdio, and leader-connected operation
+- sessions are modeled as live operational objects with queues, pending interactions, persistence, and branching behavior
+- `AgentActivity` is a high-signal file because it shows the runtime solving real mid-turn update/restart failures
+- subagents are integrated into runtime accounting, validation, cancellation, and observability
+- session removal and session completion are treated as separate lifecycle concepts to preserve resumability
+- the runtime is designed as a shared continuity layer across pager, headless, ACP, and leader-backed operation

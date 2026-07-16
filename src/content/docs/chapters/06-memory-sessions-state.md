@@ -1,104 +1,127 @@
 ---
 title: Memory, Sessions & State
-description: The interesting part is that Grok Build treats sessions as rewindable, durable runtime state.
+description: "Grok Build’s real state story is durable agent execution: rewind checkpoints, actor-based chat state, and a separate retrieval layer for memory."
 ---
 
-If you say “this harness has memory,” you are usually saying almost nothing.
+"Memory" is one of the vaguest words in agent software, so this chapter is only useful if it separates the actual state layers.
 
-What is more interesting in Grok Build is that the source separates several kinds of state and seems to care a lot about **recoverability**.
+Grok Build does, and that separation is one of its more mature design choices.
 
-## Difference #1: “Memory” Is Only One Part of the State Story
+## The repo distinguishes three different state problems
 
-The repo clearly distinguishes between:
+At minimum, the source separates:
 
-- `xai-chat-state` — actor-based chat state
-- `xai-grok-shell/src/session/*` — live runtime session state
-- `xai-grok-memory` — optional long-term memory/search
+- **chat state** — what messages, events, and usage belong to a conversation
+- **runtime session state** — what the live execution context is doing right now
+- **retrieval memory** — what older material can be searched and reintroduced later
 
-That is already a healthier model than the vague product-language habit of calling everything “memory.”
+That matters because those layers solve different problems:
 
-In other words:
+- chat state makes a conversation legible
+- runtime state makes work resumable
+- retrieval memory makes older information discoverable
 
-```text
-chat persistence != runtime session mechanics != long-term retrieval memory
-```
+A lot of weaker systems blur them together and then end up with brittle semantics.
 
-## Difference #2: Rewind Checkpoints Are Explicit On-Disk Artifacts
+## Rewind checkpoints are the deepest state idea in the repo
 
-The most interesting state mechanism is in `xai-grok-workspace/src/session/checkpoint_store.rs`.
+`checkpoint_store.rs` is one of the most interesting files in the entire codebase because it describes a durability mirror for rewind checkpoints that lives inside the session working tree.
 
-The module docs spell it out:
+The important detail is the placement.
 
-```text
-Each finalized RewindCheckpoint is mirrored to a small on-disk store
-that lives inside the session working tree ... so the per-turn rootfs
-snapshot carries serialized checkpoints across a sandbox restore.
-```
+The checkpoint files live under the session tree so they travel with per-turn rootfs snapshots across sandbox restore. The code comments make clear that:
 
-And the on-disk layout is explicit:
+- in-memory cache is the hot path
+- disk is the durable mirror
+- restored sessions can rehydrate checkpoints from disk-backed state
 
-```text
-<cwd>/.grok/rewind-checkpoints/
-  <session_id>/
-    checkpoint-<prompt_index>.json
-```
+That design matters because it treats rewind as real runtime state with a durable artifact, not as a UI affordance.
 
-That is a concrete architectural choice: **every prompt can have a durable rewind checkpoint artifact**.
+## Why storing checkpoints inside the working tree is smart
 
-## Why That Is Interesting
+That location choice solves an otherwise annoying problem: if your live execution environment gets snapshotted and restored, the rewind state needs to cross that boundary too.
 
-A lot of harnesses talk about undo, resume, or restore as if those are UX decorations.
+By co-locating checkpoints with the session working tree, Grok Build makes the rewind history part of the same durable world as the session filesystem view.
 
-Grok Build appears to be building them into the session model itself:
+That gives the system a path toward:
 
-- checkpoints live alongside the working tree
-- they survive sandbox restore
-- memory cache is the hot path, disk is the durable mirror
-- rewind durability can be feature-gated
+- prompt-level rewind
+- sandbox restore continuity
+- replayable session history tied to actual work artifacts
+- future recovery flows that use more than raw transcript text
 
-That is a serious attempt to make agent work **replayable and recoverable**.
+This is one of the places where the repo stops feeling like a chat product and starts feeling like an execution environment.
 
-## Difference #3: Chat State Is Actor-Based
+## Actor-based chat state says the conversation layer is treated as infrastructure
 
-`xai-chat-state` describes itself as:
+`xai-chat-state` describes itself as actor-based chat state management and includes actors, commands, events, handles, persistence, and usage.
 
-```rust
-//! Actor-based chat state management for xAI agents.
-```
+That matters because the conversation layer is being modeled as a stateful service boundary with explicit commands and events.
 
-and exports actor, commands, events, handle, persistence, and usage modules.
+Why does that help?
 
-That is worth noting because it suggests even the conversation layer is being treated as a **stateful service boundary**.
+Because once chat state is actorized, the system can do cleaner things with:
 
-## Difference #4: Long-Term Memory Is Optional and Structured
+- persistence
+- concurrent updates
+- usage tracking
+- event sequencing
+- projection into different client surfaces
 
-`xai-grok-memory` is gated behind `--experimental-memory` and includes:
+That supports the broader product direction: several clients, long-lived sessions, and operational state that needs discipline.
 
-```rust
-pub mod embedding;
-pub mod index;
-pub mod query_expansion;
-pub mod search;
-pub mod storage;
-```
+## Retrieval memory is a separate knowledge pipeline
 
-So when Grok Build does “memory,” it seems to mean a proper retrieval/index pipeline — but importantly, that is still a separate concern from the rewind/persistence story.
+The long-term memory subsystem includes embeddings, indexing, query expansion, search, storage, and a watcher.
 
-## The Better State Summary
+That suggests the memory layer is designed as a search-and-retrieval pipeline over stored artifacts, with indexing and query handling doing real work before anything reaches the model.
 
-The key insight from this part of the repo is:
+That matters because it prevents a common conceptual mistake: retrieval memory is not the same thing as session durability.
 
-```text
-Grok Build's interesting state idea goes well beyond memory.
-It is that agent sessions look designed to be durable,
-rewindable, and restorable across more than one failure mode.
-```
+A session can be durable without any semantic memory search. A memory layer can exist without guaranteeing resumable execution. Grok Build seems to understand that distinction.
 
-That is much more useful than saying it has session state.
+## The state model is built around recovery from multiple failure modes
+
+Putting these pieces together, the broader state story looks something like this:
+
+- chat state keeps the conversation coherent
+- runtime session state keeps work alive
+- rewind checkpoints preserve prompt-level restore points
+- retrieval memory brings older material back when useful
+
+That is a healthy layering because each mechanism covers a different kind of failure or forgetting:
+
+- transcript loss
+- runtime interruption
+- sandbox restore
+- long-horizon information recall
+
+This is much more substantial than a feature bullet that says "memory included."
+
+## What this means for the product
+
+The practical implication is that Grok Build appears to be aiming for **durable agent execution**, where the unit of persistence is closer to a recoverable work process than to a chat log.
+
+That matters for real coding-agent use because expensive work often fails in the middle:
+
+- a client disconnects
+- a leader restarts
+- a sandbox gets restored
+- a long task needs to be resumed later
+- useful prior context needs to be recalled without replaying everything
+
+The state architecture in this repo looks designed around exactly those situations.
+
+## The most interesting future question
+
+The next thing worth verifying in deeper source work would be how much of the rewind/checkpoint machinery is already wired back into live session continuation versus how much is laid down as infrastructure waiting for more product features.
+
+Even in its current form, though, the design intent is clear enough to matter.
 
 ## Key Takeaways
 
-- the repo separates chat state, runtime session state, and long-term memory cleanly
-- rewind checkpoints are one of the more distinctive mechanisms in the codebase
-- checkpoint artifacts living inside the session tree suggest a strong recoverability story
-- the state model is aimed at durable agent work and recoverable execution
+- Grok Build cleanly separates chat state, runtime session state, rewind durability, and retrieval memory
+- `checkpoint_store.rs` is one of the highest-signal files in the repo because it turns rewind into a durable session artifact
+- placing checkpoints inside the session working tree is a concrete strategy for surviving sandbox restore and preserving prompt-level state
+- actor-based chat state gives the conversation layer explicit operational structure
+- the overall state model is aimed at durable, recoverable agent work rather than simple transcript persistence

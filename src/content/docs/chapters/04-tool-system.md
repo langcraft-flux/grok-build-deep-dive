@@ -1,144 +1,172 @@
 ---
 title: Tool System
-description: "The clearest early differentiator: Grok Build has multiple tool languages, including imported ones."
+description: "Grok Build's tool layer matters because it is shaping the model's action language, not merely exposing a bag of capabilities."
 ---
 
-This is the first chapter where the repo gets properly interesting.
+This is one of the most revealing parts of the repo, and the old version of this chapter was still too shallow.
 
-Plenty of agent harnesses have tools. Grok Build’s distinctive move is that it appears to treat the **shape of the tool interface itself** as something worth iterating on, productizing, and even importing from competitors.
+The interesting question is not "which tool modules exist?" The interesting question is: **what kind of action surface is the model being given, and what behavior does that encourage?**
 
-## Difference #1: The Repo Supports Multiple Tool Languages at Once
+Grok Build’s answer appears to be: several different ones.
 
-The implementations tree exports:
+## The product is experimenting with tool languages
 
-```rust
-pub mod grok_build;
-pub mod grok_build_concise;
-pub mod grok_build_hashline;
-pub mod codex;
-pub mod opencode;
-```
+The core tool implementations split into at least three recognizable styles:
 
-That is an unusual arrangement.
+- a broad native Grok Build surface
+- a small "concise" surface
+- imported Codex and OpenCode dialects
 
-A simpler harness would expose one internal tool schema and call it a day. Grok Build instead appears to support several distinct tool surfaces:
+That matters because tool definitions are part of the model’s working environment. They affect:
 
-- a full native Grok Build dialect
-- a concise reduced dialect
-- a hashline-flavored dialect
-- Codex-derived tools
-- OpenCode-derived tools
+- which actions feel natural to take
+- how expensive the tool preamble is in prompt tokens
+- whether the model acts like a shell operator, a patch editor, a planner, or a workflow coordinator
+- how portable behavior is between clients and model families
 
-The strategic implication is strong: **tool UX is considered a competitive surface in its own right.**
+So this is not just a registry problem. It is an interaction-design problem.
 
-## Difference #2: The Native Grok Build Surface Is Broad and Opinionated
+## The native Grok Build surface tries to govern workflow, not only touch the world
 
-The native Grok Build module exports:
+The native `grok_build` toolset is interesting because it includes normal environment tools and higher-level coordination tools in the same surface.
 
-```rust
-pub mod ask_user_question;
-pub mod bash;
-pub mod deploy_app;
-pub mod enter_plan_mode;
-pub mod exit_plan_mode;
-pub mod grep;
-pub mod kill_task;
-pub mod monitor;
-pub mod scheduler;
-pub mod search_replace;
-pub mod task;
-pub mod todo;
-pub mod update_goal;
-pub mod web_fetch;
-pub mod web_search;
-```
+At the lower level, it covers the obvious coding-agent primitives:
 
-What stands out here is the degree to which **workflow control itself has been toolized**.
+- shell execution
+- file reading and search/replace
+- grep / directory listing
+- web fetch / web search
+- image and video generation/editing
+- LSP/code-navigation hooks
 
-Examples:
+Those are standard enough.
 
-- plan state is a tool surface (`enter_plan_mode`, `exit_plan_mode`)
-- goal tracking is a tool surface (`update_goal`)
-- long-running work is a tool surface (`task`, `monitor`, `kill_task`, `scheduler`)
-- asking the human something is a tool surface (`ask_user_question`)
+The unusual part is the workflow layer sitting next to them:
 
-That tells you Grok Build gives the model actions on the **interaction protocol** as well as on the world.
+- `ask_user_question`
+- `enter_plan_mode` / `exit_plan_mode`
+- `update_goal`
+- `task`, `monitor`, `kill_task`, `task_output`
+- scheduler creation/list/delete
+- todo writing
 
-## Difference #3: The “Concise” Variant Proves This Is About Interaction Design
+That combination tells you the model is being given verbs for:
 
-`grok_build_concise` exports only:
+- asking for clarification
+- switching planning state
+- updating an explicit objective record
+- spawning and supervising background work
+- scheduling future work
+- maintaining an external task ledger
 
-```rust
-pub mod bash;
-pub mod read_file;
-pub mod search_replace;
-```
+In other words, the tool surface is trying to shape **how the agent conducts work**, not only what it can do to files.
 
-That is fascinating because it suggests the reduced surface is about **changing the language and pressure of interaction**.
+That is a stronger claim about the harness than "it has tools."
 
-Same rough powers, different tool envelope.
+## The model is being encouraged to externalize control flow
 
-That is a much more interesting design choice than just adding more tools.
+Why do those workflow tools matter so much?
 
-## Difference #4: Borrowing Is Explicit, Productized, and In-Tree
+Because they push important agent state out of hidden reasoning and into explicit operations.
 
-The README explicitly says the repo contains:
+Instead of silently deciding "I should think longer," the agent can enter plan mode.
+Instead of vaguely remembering the goal, it can write goal state.
+Instead of implicitly juggling long-running work, it can spawn a task and monitor it.
+Instead of burying intent in prose, it can update todos.
 
-```text
-in-tree source ports (including openai/codex and sst/opencode tool implementations)
-```
+That gives the runtime more leverage:
 
-This is the line that made me stop too.
+- better observability
+- better resumability
+- better human intervention points
+- cleaner state handoff between clients and sessions
 
-Because once you know that, the repo starts reading differently. Grok Build is willing to **vendor outside interaction surfaces into the codebase** and treat them as first-class implementations.
+This is one of the deepest product ideas in the repo. The harness is trying to move agent coordination out of pure prompt text and into an inspectable protocol.
 
-That raises genuinely interesting questions:
+## The concise surface is not smaller by accident
 
-- Which parts of Codex/OpenCode did xAI think were worth preserving?
-- Where did they diverge?
-- Are the native Grok tool dialects improvements, experiments, or audience-specific wrappers over the same core actions?
+The concise Grok surface strips things down to a tiny set centered on reading, editing, and shell use.
 
-Those are much richer questions than “does it have a tool registry?”
+That matters because it changes the model’s behavioral options.
 
-## Difference #5: The Registry Implies Versioned, Managed Tooling
+A large tool surface invites workflow-rich behavior. A tiny one pressures the model toward a narrower style:
 
-The registry types in `registry/types.rs` include:
+- inspect files
+- run commands
+- make targeted edits
 
-```rust
-pub struct ToolConfig
-pub struct ToolServerConfig
-struct ToolEntry
-pub struct ToolRegistryBuilder
-```
+That can be useful for lower-latency tasks, smaller prompt budgets, or model variants that do better with a tighter action vocabulary.
 
-and the file mentions version-managed tools and canonical dispatch.
+So the concise surface is not just a reduced feature set. It is a different **interaction envelope**.
 
-So the picture is bigger than “a bunch of tool modules.” It is:
+## Codex and OpenCode are being imported as behavior packages
 
-```text
-tool registry
-  + multiple tool dialects
-  + versioned/managed server config
-  + shared runtime dispatch
-```
+The most interesting part of the tool layer may be the explicit ports from Codex and OpenCode.
 
-That is the machinery you build when the tool layer is a platform inside the product.
+The README calls out in-tree source ports, and the implementation modules make that concrete.
 
-## The More Interesting Reading of the Tool Layer
+The imported surfaces are not random. They carry recognizable philosophies:
 
-The right way to read this chapter is:
+### Codex-style surface
 
-```text
-Grok Build treats tool interfaces as product surfaces.
-It keeps several alive at once.
-And it is pragmatic enough to import good ones instead of pretending to start from zero.
-```
+The Codex port is very small and focused:
 
-That is a real differentiator.
+- patch application
+- file reading
+- directory listing
+- grep across files
+
+That is a very strong editing/review posture. It gives the model a compact read/locate/patch loop. The key idea is that the unit of action is often a **structured patch**, not a workflow-state transition.
+
+### OpenCode-style surface
+
+The OpenCode port is broader and more text-editor oriented:
+
+- bash
+- read
+- edit
+- write
+- glob
+- grep
+- todo writing
+- skill access
+
+That surface feels closer to a lightweight programmable IDE or coding shell. It emphasizes file manipulation and explicit editing operations with its own naming conventions.
+
+The important point is not just that these ports exist. It is that Grok Build is willing to preserve other products’ action vocabularies inside its own runtime.
+
+That suggests xAI thinks action-surface design is valuable enough to borrow directly, compare in production, and perhaps route selectively by client or model.
+
+## Tool choice probably affects the prompt more than most people realize
+
+Another reason this chapter matters is that tool definitions consume prompt budget. The repo explicitly counts tool-definition tokens elsewhere.
+
+So changing tool surface is not cosmetic. It changes:
+
+- prompt length
+- action vocabulary density
+- the probability that the model chooses a given strategy
+- how much protocol text competes with task context
+
+A concise read/edit/bash surface and a broad workflow-aware surface may lead the same model to behave very differently even on the same task.
+
+That is why I think the tool layer is one of the genuine differentiators in the repo.
+
+## The real question for future analysis
+
+The next level down from this chapter would be to compare the actual definitions side by side:
+
+- how Grok names tools vs Codex vs OpenCode
+- which arguments are exposed or hidden
+- where Grok adds workflow semantics that the borrowed surfaces do not have
+- whether the concise and imported surfaces exist to reduce token cost, shape behavior, or support compatibility
+
+That would reveal even more about the product strategy than the runtime alone.
 
 ## Key Takeaways
 
-- the tool layer is one of the clearest places where Grok Build is architecturally interesting
-- multiple coexisting tool dialects suggest active experimentation with agent interaction surfaces
-- workflow/protocol control is exposed as tools alongside world actions
-- the explicit Codex/OpenCode source ports are a major clue to the repo’s strategy and evolution
+- Grok Build treats tool interfaces as behavior-shaping languages, not just capability wrappers
+- the native surface blends environment actions with workflow-control actions such as planning, goal tracking, task management, and scheduling
+- that design pushes agent coordination into explicit protocol operations the runtime can inspect and preserve
+- concise, Codex, and OpenCode surfaces likely exist because different action vocabularies produce different agent behavior
+- the tool layer is one of the clearest places where Grok Build is making a substantive product bet

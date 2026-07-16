@@ -1,137 +1,138 @@
 ---
 title: Startup & Entry Points
-description: Startup is where Grok Build stops looking like “just a TUI” and starts looking like a managed multi-client runtime.
+description: "Startup is where Grok Build reveals its real shape: a managed client, a reconnectable leader architecture, and separate execution surfaces with different policy behavior."
 ---
 
-Startup is worth studying because it reveals what the product thinks is important enough to happen **before** any actual agent turn runs.
+Startup is one of the best places to read a harness because it shows what the product insists on doing before the first useful token ever appears.
 
-In Grok Build, that list is surprisingly revealing.
+In Grok Build, startup tells you three important things immediately:
 
-## Difference #1: The Process Boots With Product-Level Instrumentation Already On
+1. this is built for **long-lived sessions that can fail in the middle**
+2. the product expects a **leader/client split**, not one process owning everything locally
+3. "headless" is a **different execution surface with different guarantees**, not a thin wrapper over the pager
 
-`main()` does more than launch an app:
+## Leader mode is the architecture boundary
 
-```rust
-xai_grok_pager_minimal::install();
-xai_grok_pager::memory_trace::start(...);
-raise_fd_limit();
-if let Err(e) = xai_grok_config::validate_requirements() { ... }
-let _sentry_guard = xai_grok_telemetry::sentry::init(...);
-xai_grok_pager::docs::extract_user_guide_docs(...);
-```
+The interesting file here is `xai-grok-pager-bin/src/main.rs`, especially the workspace and reconnect paths.
 
-Several of those are more interesting than they look.
-
-### Memory tracing is a first-class concern
-
-The binary installs allocator/memory-trace support at startup, including hooks like:
-
-- `memory_trace::start(...)`
-- `purge_jemalloc_retained_pages()`
-- `jemalloc_allocator_stats()`
-- `install_heap_profile_hooks()`
-
-That is far beyond “nice to have” instrumentation. It suggests the team expects **long-lived sessions with real memory cliffs** and has built tooling specifically for diagnosing them.
-
-### Managed requirements can block process start
-
-The binary also validates requirements before proceeding:
-
-```rust
-if let Err(e) = xai_grok_config::validate_requirements() { ... }
-```
-
-That means the executable is willing to refuse startup based on **externally managed policy**. The mindset here is clearly product-grade and centrally managed.
-
-## Difference #2: Leader Mode Is Deep Enough To Support Reconnect and State Replay
-
-The most interesting startup path is the leader-connected client flow inside `run_agent_command()`.
-
-When leader mode is active, the client caches ACP state, tries to reconnect, and replays enough state to recover the session:
-
-```rust
-cache_outgoing_acp_state(...)
-replay_acp_state_after_reconnect(...)
-"Leader disconnected (stdio), attempting reconnect..."
-"x.ai/leader_reconnected"
-```
-
-That is a strong clue about Grok Build’s real target environment.
-
-A simpler harness would just die on disconnect. This one assumes:
-
-- the leader may be long-lived
-- clients may be transient
-- session continuity is worth explicit replay machinery
-
-That is a much more serious architecture.
-
-## Difference #3: Workspace Control Is Routed Through the Leader
-
-Another unusually revealing startup branch is `grok workspace`.
-
-The code treats workspace management as a leader-routed operation. It explicitly connects to a running leader via:
-
-```rust
-connect_workspace_control(...)
-ensure_workspace_caps(...)
-```
-
-and if leader mode is not enabled it errors with:
+The strongest clue is the workspace command itself:
 
 ```text
 `grok workspace` requires leader mode (the workspace is shared via the leader).
 ```
 
-That one message says a lot. It means the workspace is being treated as a **shared leader-owned runtime resource**.
+That line is doing real conceptual work. It means the workspace is not treated as "whatever directory this process happens to be in." It is treated as a **shared service exported by the leader**.
 
-## Difference #4: Headless Mode Has Its Own Policy Shape
+That has big consequences:
 
-Startup also routes single-turn headless execution separately, eventually into `run_single_turn(...)` in `headless.rs`.
+- multiple clients can attach to the same underlying workspace exposure
+- the leader can own indexing, session continuity, and shared state
+- clients can come and go without redefining the whole world each time
 
-That path has its own policy decisions. One comment is especially telling:
+So leader mode is not a convenience switch. It is the point where Grok Build starts behaving like a runtime with clients attached to it.
+
+## Reconnect is implemented as state replay, not blind retry
+
+The most revealing part of `main.rs` is the stdio reconnect machinery.
+
+The code caches enough ACP state to rebuild the session after the leader disappears:
+
+- the original `initialize`
+- every active `session/load`
+- per-session `cwd`
+- per-session MCP server configuration
+- the last active session id
+
+When reconnect happens, `replay_acp_state_after_reconnect(...)` does not merely reopen a socket. It re-sends initialization, replays session loads, restores as many sessions as it can, and then emits `x.ai/leader_reconnected` so the external client knows which restored session to treat as primary.
+
+That is a meaningful design choice. A weaker implementation would treat leader loss as terminal and make the editor or calling client start over. Grok Build treats reconnect as a **recoverable control-plane failure**.
+
+That tells you what the product cares about: preserving active work even when the hosting process disappears.
+
+## The binary assumes operational complexity from the start
+
+`main()` also sets up memory tracing, allocator hooks, telemetry, crash reporting, and managed requirements validation before the agent starts doing useful work.
+
+That matters because it suggests the expected failure modes are already known:
+
+- memory pressure in long-running sessions
+- production crashes worth reporting centrally
+- remote or managed policy that can veto local startup
+
+This is the startup behavior of something that expects to run for a while, accumulate state, and occasionally fail in expensive ways.
+
+## Headless mode is a different contract
+
+The other interesting file is `xai-grok-pager/src/headless.rs`.
+
+The obvious read of headless mode is: send one prompt, print one answer, exit. The code says it is more than that.
+
+`HeadlessOptions` includes:
+
+- tool allow/deny filtering
+- explicit permission rules
+- JSON schema output constraints
+- model override
+- extra rules appended to the system prompt
+- full system prompt override
+- reasoning-effort override
+- self-verification
+- best-of-N execution
+- background-task waiting behavior
+- resume / continue / fork-session controls
+
+That is a lot of machinery for something that is supposedly just "CLI mode."
+
+The real takeaway is that headless mode is built as an **automation surface**. It is designed for scripting, CI-ish usage, structured outputs, and bounded execution.
+
+## The initialization envelope shows what headless is optimizing for
+
+`build_headless_init_request(...)` is one of the most useful little functions in the repo because it shows the intent plainly.
+
+Headless initialization sends metadata including:
+
+- `rules`
+- `systemPromptOverride`
+- `startupHints.nonInteractive = true`
+- `startupHints.skipGitStatus = true`
+- `startupHints.skipProjectLayout = true`
+
+That means headless is trying to minimize UI-oriented setup work and push the system toward fast, deterministic task execution. It also confirms that prompt construction is surface-sensitive: the caller can inject extra rules or replace the system prompt entirely.
+
+So when John asks what the prompts look like, the first answer is: **they are not fixed.** They are parameterized by execution surface, rules, toolset, model choice, and sometimes a full prompt override.
+
+## Policy differences are deliberate, not incidental
+
+The comment in `headless.rs` about permission defaults is one of the clearest signs of product intent:
 
 ```rust
 // ... the remote settings permission_mode soft-default is TUI-only;
 // headless runs must not change permission behavior on a remote flag flip.
 ```
 
-That is subtle, but important. It shows Grok Build understands that **execution surface changes policy expectations**.
+That tells you the team does not think TUI and headless are equivalent trust environments.
 
-## Difference #5: Startup Is the Join Point for Product Concerns
+A full-screen interactive client can tolerate softer defaults because the human is present and can intervene. A non-interactive invocation has a very different risk profile. So the code explicitly refuses to let a remote default for one surface silently change the permission behavior of another.
 
-By the time startup is done, it has already combined:
+That is the kind of small comment that reveals the product model much better than a feature list does.
 
-- mode selection
-- leader connection policy
-- managed requirements
-- telemetry and crash handling
-- auto-update logic
-- workspace control routing
-- headless-vs-TUI policy differences
+## What startup is really doing
 
-That is the startup path of a **managed product with multiple clients**.
+By the time a session begins, startup has already decided:
 
-## The Better Reading of Startup
+- whether this is a leader-backed session or a local one
+- whether the workspace is exposed as a shared leader resource
+- whether policy allows the process to start at all
+- which client surface is being used
+- which prompt and permission adjustments belong to that surface
+- whether interrupted state should be replayed and restored
 
-The cleanest summary is:
-
-```text
-boot process
-  → install memory / crash / telemetry hooks
-  → validate managed requirements
-  → parse command and mode
-  → maybe connect to a leader and recover session state on reconnect
-  → maybe route workspace control through that leader
-  → otherwise run TUI / headless / stdio / server paths with different policy defaults
-```
-
-That is where Grok Build first starts to look distinct.
+That is why startup matters so much in Grok Build. It is the composition root for continuity, trust, and product policy.
 
 ## Key Takeaways
 
-- startup treats memory diagnostics as a product feature with real operational weight
-- leader mode is substantial enough to justify reconnect and ACP replay machinery
-- workspace control being leader-owned is a meaningful architectural choice
-- headless mode has policy distinctions of its own
-- the binary behaves like the front door to a managed multi-client runtime
+- leader mode is a runtime architecture where the workspace and session continuity live behind a long-lived leader
+- reconnect is implemented as explicit ACP state replay, which makes session recovery a first-class behavior
+- headless mode is an automation-oriented surface with its own prompt, permission, and output controls
+- prompt construction is surface-sensitive and can be modified with rules or full overrides at startup
+- the startup path reads like the front door to a managed runtime, not a thin launcher for a TUI

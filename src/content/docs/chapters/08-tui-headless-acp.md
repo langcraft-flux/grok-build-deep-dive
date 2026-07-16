@@ -1,103 +1,156 @@
 ---
 title: TUI, Headless Mode & ACP
-description: The pager UI, single-turn headless execution, and the ACP/editor-facing bridge.
+description: "Grok Build exposes one runtime through several clients, but those clients differ in behavior, policy, and recovery assumptions in ways that matter."
 ---
 
-One of the clearest architectural patterns in Grok Build is that the same runtime is exposed through multiple front doors.
+This chapter matters because it answers a question that the repo keeps raising: **what exactly changes between the pager, headless mode, and ACP/editor integrations?**
 
-## The Pager App Is a Real Client Shell
+The answer is more substantial than "one has a UI and the others do not."
 
-`xai-grok-pager/src/app/mod.rs` exports a substantial application surface:
+## The pager is the richest interactive client
 
-```rust
-pub mod actions;
-pub mod agent;
-pub mod agent_view;
-pub mod app_view;
-pub mod cli;
-pub mod roster;
-pub mod session_startup;
-pub mod status_blocks;
-pub mod subagent;
-```
+`xai-grok-pager/src/app/mod.rs` is interesting because it reads like a real client shell, not a rendering layer bolted onto the runtime.
 
-and the module docs describe an internal architecture built around:
+The pager owns things like:
 
-- synchronous dispatch
+- action dispatch
 - async effects
+- session startup
+- status blocks
+- subagent views
 - ACP notification routing
-- a biased Tokio event loop
+- interactive permission handling
 
-So the TUI is a stateful client over the runtime.
+That matters because the TUI is where the product can lean hardest on human-in-the-loop behavior.
 
-## Headless Mode Is a First-Class Path
+The pager can:
 
-`xai-grok-pager/src/headless.rs` is a substantial adapter with dedicated logic for:
+- show evolving state
+- surface permissions in real time
+- route follow-ups
+- expose subagent progress
+- keep session continuity visible while the user stays attached
 
-- permission-rule parsing
-- output format selection
-- JSON schema handling
-- self-verification constraints
-- background wait behavior
-- task/subagent completion behavior
+So the pager is the highest-bandwidth collaboration surface.
 
-Its main entry point is explicit:
+## Headless is built for bounded automation
 
-```rust
-pub async fn run_single_turn(...)
-```
+`headless.rs` tells a very different story.
 
-That suggests headless mode is meant for real scripting and automation usage.
+Its options reveal a surface optimized for:
 
-## The Runtime Distinguishes TUI and Headless Behavior
+- non-interactive invocation
+- structured output
+- tool filtering
+- explicit permission rules
+- self-verification
+- best-of-N runs
+- background-task waiting
+- resume/fork behavior for scripted flows
 
-A subtle but important detail from `headless.rs`:
+The startup hints make the goal even clearer:
 
-```rust
-// Remote arg is None: the remote settings permission_mode soft-default is
-// TUI-only; headless runs must not change permission behavior...
-```
+- `nonInteractive`
+- `skipGitStatus`
+- `skipProjectLayout`
 
-That is a strong signal that execution surfaces are **policy-sensitive**. Grok Build varies defaults by surface.
+This is the behavior of a surface trying to start fast, do the job, and return something machine-consumable.
 
-## ACP Is Deeply Integrated Into the Pager
+So headless is not "pager minus drawing." It is the product’s automation-facing API in CLI form.
 
-`xai-grok-pager/src/app/acp_handler/mod.rs` describes itself as handling ACP notifications, tracking agent activity, and queuing permission requests for interactive handling.
+## The biggest difference is where the human is expected to sit
 
-Its module tree includes dedicated support for:
+The TUI assumes the human is present during execution.
 
-- permissions
-- follow-ups
-- background work
-- routing
-- prompt origin
-- MCP interactions
+That supports:
 
-And the dispatch path explicitly handles permission requests:
+- softer defaults in some places
+- interactive permission requests
+- visible progress and follow-up handling
+- richer situational context gathering
 
-```rust
-AcpClientMessage::RequestPermission(perm) => handle_permission_request(perm, app)
-```
+Headless assumes the human may be absent, or that the invocation is embedded inside another system.
 
-So ACP is wired into the pager’s interaction model.
+That pushes the design toward:
 
-## The Shared Runtime Model Matters More Than the Surface
+- stronger explicit permission controls
+- output schemas
+- turn limits
+- automation-friendly startup
+- clearer completion semantics
 
-The clean reading is:
+So the surfaces differ partly because the **human supervision model** differs.
 
-```text
-same runtime core
-  → rich full-screen pager client
-  → headless single-turn client
-  → stdio / ACP-connected client
-  → leader-connected clients
-```
+## ACP is about session continuity across an external host
 
-That is why the repo can support several user experiences without cloning the whole agent stack for each one.
+ACP matters because it is the bridge from Grok Build into editors and other clients that want a live agent session without implementing the whole runtime themselves.
+
+The reconnect logic from `main.rs` and the ACP handling in the pager together show the shape of this integration:
+
+- the external client initializes once
+- sessions are opened or loaded over ACP
+- permission requests can be routed for client handling
+- state is cached so a leader reconnect can replay the ACP session
+- the external host gets a `leader_reconnected` signal when state has been rebuilt
+
+That is a deeper integration story than "spawn a CLI from an editor."
+
+ACP clients are effectively attaching to an already opinionated runtime with its own permissions, tools, session model, and continuity semantics.
+
+## Permissions are one of the clearest points of divergence
+
+A good way to understand the surfaces is to ask: who is expected to approve risky actions?
+
+- In the pager, the product can interrupt and ask.
+- In headless, the user may have predeclared permissions or chosen a mode like yolo/bypass.
+- In ACP/editor use, permission requests may need to cross the bridge back to the host and then into the human’s UI.
+
+That makes permissions part of the client contract, not just a runtime afterthought.
+
+This is why the comment about TUI-only permission soft-defaults matters so much. The team is explicitly protecting surface-specific expectations.
+
+## Surface differences also shape what context is worth gathering
+
+Another subtle distinction is startup context.
+
+The pager can justify more situational setup because the user is already inside a session. Headless, by contrast, deliberately skips some setup work and offers flags that constrain the run tightly.
+
+That implies different tradeoffs:
+
+- the pager can optimize for conversational continuity and steerability
+- headless can optimize for deterministic automation and fast startup
+- ACP can optimize for editor/session continuity and recoverability across process boundaries
+
+Those are three different products sitting on top of one runtime core.
+
+## Leader mode makes these clients composable
+
+Once leader mode enters the picture, these surfaces become even more interesting.
+
+Because the leader owns the shared workspace/resource side, multiple clients can attach to the same underlying runtime world:
+
+- a pager session
+- an ACP/editor session
+- workspace control commands
+- possibly reconnecting clients after transient failure
+
+That architecture makes the client surfaces feel more like views and control channels over a shared system, rather than isolated programs that happen to share code.
+
+## The practical reading
+
+The cleanest practical summary is this:
+
+- the pager is the collaborative, supervision-heavy surface
+- headless is the automation and scripting surface
+- ACP is the embedding surface for external hosts like editors
+- leader mode is the continuity layer that lets these surfaces share a runtime world
+
+That is much more interesting than a list of modes.
 
 ## Key Takeaways
 
-- the pager is a substantial stateful client application
-- headless execution is a real product path with its own rules and constraints
-- ACP is integrated deeply enough to affect permissions and interaction flow
-- Grok Build is better understood as one runtime with many clients than one UI with some extra modes
+- the pager is a real interactive client with deep involvement in permissions, follow-ups, subagents, and session state
+- headless is designed as a bounded automation surface, with explicit controls for prompt shaping, permissions, output, and completion behavior
+- ACP is a serious session bridge with reconnect and permission-routing implications
+- the differences between surfaces track differences in supervision, recovery, and product intent
+- leader mode is what makes these surfaces feel like clients over one runtime rather than separate standalone tools
