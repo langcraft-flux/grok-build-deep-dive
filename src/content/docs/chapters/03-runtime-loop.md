@@ -1,164 +1,126 @@
 ---
 title: The Runtime Loop
-description: Session lifecycle, turn execution, subagents, and the runtime’s notion of “activity.”
+description: The runtime is interesting less for “having sessions” than for the kind of session continuity and orchestration it is built to protect.
 ---
 
-Once startup hands off into `xai-grok-shell`, the repo starts to look like a real agent runtime rather than a CLI.
+Most coding-agent runtimes can be described in one dull sentence: they keep some conversation state, run some tools, and maybe spawn background work.
 
-## The Runtime Is Organized Around Sessions, Not Raw Prompts
+Grok Build’s runtime is more interesting where it reveals the failure modes it was designed around.
 
-`xai-grok-shell/src/session/mod.rs` exposes a large session subsystem:
+## Difference #1: The Runtime Is Built Around Recoverable Session Objects
+
+`xai-grok-shell/src/session/mod.rs` exports far more than transcript handling:
 
 ```rust
-pub mod commands;
-pub mod handle;
-pub mod memory_state;
-pub mod notifications;
 pub mod pending_interaction;
 pub mod prompt_queue;
+pub mod memory_state;
 pub mod chat_persistence;
 pub mod file_system;
 pub mod fork;
 ```
 
-That is the first important clue. Grok Build is not treating a run as “prompt in, text out.” It is treating a run as a **live session object** with persistence, queued work, pending interactions, and forkable state.
+That list suggests sessions are treated as **live operational objects** with:
 
-## `MvpAgent` Looks Like the Operational Core
+- queued prompts
+- pending reverse interactions
+- persistence
+- file-system coupling
+- fork/branch behavior
 
-The highest-signal code sits under `xai-grok-shell/src/agent/mvp_agent/`. Even the imports in `mvp_agent/mod.rs` reveal the real operating surface:
+That is already a step beyond “chat history + current working directory.”
 
-```rust
-use crate::session::{
-    ParsedPromptInfo, SessionCommand, SessionHandle, SessionLiveState, SessionThread,
-    info::Info as SessionInfo, spawn_session_on_thread,
-};
-use crate::tools::ToolContext;
-use crate::upload::turn::{...};
-use xai_grok_workspace::file_system::{AcpSessionFs, CodebaseIndexManager, LocalFs};
-use xai_grok_workspace::permission::{ClientType, PermissionEvent};
+## Difference #2: The Runtime Explicitly Models Busyness So Updates Don’t Kill Live Work
+
+The best single clue is probably `agent/activity.rs`.
+
+Its module docs explain a specific failure mode:
+
+```text
+relay-driven leader ... always looked idle and got restarted mid-turn on every update —
+surfacing as "Subagent result channel dropped".
 ```
 
-That one block already shows the runtime is juggling:
-
-- session threads and commands
-- tool context
-- upload/trace behavior
-- multiple file-system views
-- permission events
-- codebase indexing
-
-So the runtime loop is really a **session orchestration loop** with tool, permission, and persistence plumbing attached.
-
-## Session Lifecycle Is Explicitly Modeled
-
-`mvp_agent/session_lifecycle.rs` makes the lifecycle model concrete. The agent can:
-
-- request shutdown of a live session
-- remove a session without finalizing it
-- explicitly close and finalize a session
-- record coarse live state
-- emit roster-delta notifications when sessions appear or disappear
-
-Some of the method names are revealing on their own:
+The fix is not cosmetic. The runtime adds an `AgentActivity` abstraction so busyness is derived from **actual session state**, not just transport-level liveness:
 
 ```rust
-request_session_shutdown(...)
-finalize_session_replica(...)
-remove_session(...)
-close_session_explicit(...)
-set_session_live_state(...)
-push_roster_delta_upserted(...)
+AgentActivity::is_busy
+AgentActivity::flush_all_sessions
 ```
 
-That is a much richer lifecycle than a toy “conversation history” abstraction.
+That is one of the most interesting architectural details in the repo so far, because it shows the team hit a real systems problem:
 
-## The Runtime Tracks Busyness as First-Class State
+- updates and lifecycle management were racing against live agent work
+- transport signals were insufficient
+- the runtime needed a separate operational notion of “busy”
 
-`xai-grok-shell/src/agent/activity.rs` exists to answer a deceptively simple question: **is the agent currently busy?**
+That is the kind of thing you only build once the harness is doing real long-lived work.
 
-Its own module docs explain why that matters:
+## Difference #3: Subagents Are Integrated Deeply Enough To Affect Runtime Semantics
 
-- transport liveness is not enough
-- reverse requests can still be pending
-- subagents can still be running
-- shutdown needs a way to flush all live work
-
-The core type is explicit:
-
-```rust
-pub struct AgentActivity {
-    inner: Arc<ActivityInner>,
-}
-```
-
-And the comments mention:
-
-- `is_busy`
-- `flush_all_sessions`
-- live session entries
-- running subagent gauges
-
-That suggests Grok Build’s runtime loop is designed for **long-lived work with clean shutdown semantics**, not only interactive responsiveness.
-
-## Subagents Are Not Cosmetic
-
-`mvp_agent/subagent_coordinator.rs` is blunt about its role: it is the drain task for `SubagentEvent`s and delegates each event into coordinator logic.
-
-The event arms include:
+`subagent_coordinator.rs` does not read like novelty support. It has explicit event handling for:
 
 ```rust
 SubagentEvent::Spawn(...)
 SubagentEvent::Query(...)
 SubagentEvent::Cancel(...)
 SubagentEvent::ListActive(...)
-SubagentEvent::Completions(...)
 SubagentEvent::Outstanding(...)
 SubagentEvent::ValidateType(...)
 SubagentEvent::DescribeType(...)
 ```
 
-That list matters because it shows Grok Build has real machinery for:
+The interesting part is not just that subagents exist. It is that the runtime is built to:
 
-- spawning subagents
-- querying them
-- cancelling them
-- listing active work
-- validating requested subagent types
-- describing available subagent capabilities
+- validate requested subagent types
+- track outstanding work
+- surface active subagents as runtime state
+- cancel by different targets
 
-So when the product appears to “delegate” or “run things in parallel,” the code strongly suggests that is a real orchestration path.
+That is proper orchestration machinery.
 
-## The Runtime Entry Points Confirm the Surface Area
+## Difference #4: Session Lifecycle Is Designed Around “Removable Without Finalizing”
 
-`xai-grok-shell/src/agent/app.rs` contains the main runtime entry functions:
+`session_lifecycle.rs` exposes another subtle but important distinction:
 
 ```rust
-pub async fn run_stdio_agent(...)
-pub async fn run_headless(...)
-pub async fn run_headless_no_browser(...)
-pub async fn run_leader(...)
+finalize_session_replica(...)
+remove_session(...)
+close_session_explicit(...)
 ```
 
-That reinforces an important architectural point: the runtime loop is **shared** across several surfaces. The TUI is only one caller.
+The comments make clear that “remove this session from the current runtime” is **not always the same thing as** “this session is over.”
 
-## A Better Mental Model for the Runtime
+That distinction matters for resumability. A weaker design would collapse all disappearance into final termination. Grok Build is clearly trying not to do that.
 
-The cleanest mental model after reading these modules is:
+## Difference #5: The Runtime Is Shared Across Several Client Surfaces
+
+The entry functions in `agent/app.rs` are also telling:
+
+```rust
+run_stdio_agent(...)
+run_headless(...)
+run_leader(...)
+```
+
+This reinforces a theme that shows up all over the repo: the runtime is not organized around the TUI. It is organized around **session execution and orchestration**, and then exposed through multiple clients.
+
+## The More Interesting Runtime Summary
+
+The simplest good summary is:
 
 ```text
-agent runtime
-  → owns many sessions
-  → each session has lifecycle, persistence, and pending-interaction state
-  → tool calls and permission events flow through those sessions
-  → subagents are coordinated as explicit runtime work, not UI tricks
-  → activity tracking decides whether the whole runtime is busy or quiescent
+Grok Build's runtime is designed to keep work alive,
+recoverable, and observable across disconnects,
+updates, subagents, and surface changes.
 ```
 
-That is why the runtime feels heavier than a plain chat shell: it is solving **orchestration**, not just inference.
+That is more specific — and more interesting — than “it has sessions.”
 
 ## Key Takeaways
 
-- Sessions are first-class runtime objects with lifecycle and persistence
-- `MvpAgent` appears to be the operational core of the agent runtime
-- Busyness, shutdown, and reverse interactions are explicit concerns
-- Subagents are structurally integrated into the execution model
+- the runtime’s session model is richer than transcript persistence
+- `AgentActivity` is a standout clue that the harness is solving real long-lived orchestration problems
+- subagents are integrated as runtime entities, not only prompt conventions
+- session removal vs true finalization is treated as an important distinction
+- the runtime is the shared core across TUI, headless, stdio, and leader-connected operation

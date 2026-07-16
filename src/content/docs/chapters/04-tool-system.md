@@ -1,62 +1,39 @@
 ---
 title: Tool System
-description: The registry, the native Grok Build tool surface, and the existence of multiple tool dialects.
+description: "The clearest early differentiator: Grok Build does not just have tools; it has multiple tool languages, including imported ones."
 ---
 
-The tool layer in Grok Build is not improvised. The repo treats it as a proper subsystem.
+This is the first chapter where the repo gets properly interesting.
 
-## The Registry Is a First-Class Abstraction
+Plenty of agent harnesses have tools. Grok Build’s distinctive move is that it appears to treat the **shape of the tool interface itself** as something worth iterating on, productizing, and even importing from competitors.
 
-`xai-grok-tools/src/registry/types.rs` contains the foundational types for the tool system. Even the top-level type names are revealing:
+## Difference #1: The Repo Supports Multiple Tool Languages at Once
 
-```rust
-pub struct ToolConfig
-pub struct ToolServerConfig
-struct ToolEntry
-pub struct ToolRegistryBuilder
-```
-
-And the file explicitly says the registry implements a canonical dispatch trait:
+The implementations tree exports:
 
 ```rust
-/// Implements the canonical `xai_tool_runtime::ToolDispatch` trait
-```
-
-That tells you the tool system is meant to support:
-
-- registration
-- dispatch
-- versioning / server config
-- per-tool metadata
-- runtime lookups
-
-So Grok Build is not just handing the model a loose bag of helper functions.
-
-## The Implementations Tree Shows the Product’s Real Tool Surface
-
-`xai-grok-tools/src/implementations/mod.rs` exports the main tool families:
-
-```rust
-pub mod codex;
 pub mod grok_build;
 pub mod grok_build_concise;
 pub mod grok_build_hashline;
-pub mod lsp;
-pub mod memory;
+pub mod codex;
 pub mod opencode;
-pub mod read_file;
-pub mod search_tool;
-pub mod skills;
-pub mod task_output;
-pub mod use_tool;
-pub mod web_search;
 ```
 
-That list is one of the most information-dense views in the repo.
+That is not a normal arrangement.
 
-## Grok Build Has Its Own Native Tool Dialect
+A simpler harness would expose one internal tool schema and call it a day. Grok Build instead appears to support several distinct tool surfaces:
 
-`implementations/grok_build/mod.rs` enumerates the native tools:
+- a full native Grok Build dialect
+- a concise reduced dialect
+- a hashline-flavored dialect
+- Codex-derived tools
+- OpenCode-derived tools
+
+The strategic implication is strong: **tool UX is considered a competitive surface, not just an internal API.**
+
+## Difference #2: The Native Grok Build Surface Is Broad and Opinionated
+
+The native Grok Build module exports:
 
 ```rust
 pub mod ask_user_question;
@@ -65,36 +42,31 @@ pub mod deploy_app;
 pub mod enter_plan_mode;
 pub mod exit_plan_mode;
 pub mod grep;
-pub mod image_edit;
-pub mod image_gen;
 pub mod kill_task;
-pub mod list_dir;
-pub mod lsp;
 pub mod monitor;
-pub mod read_file;
 pub mod scheduler;
 pub mod search_replace;
 pub mod task;
-pub mod task_output;
 pub mod todo;
 pub mod update_goal;
-pub mod video_gen;
 pub mod web_fetch;
 pub mod web_search;
 ```
 
-That is a broad and opinionated surface. A few things stand out:
+What is notable here is not just the presence of file/shell tools. It is the degree to which **workflow control itself has been toolized**.
 
-- **planning primitives** are tools (`enter_plan_mode`, `exit_plan_mode`, `todo`, `update_goal`)
-- **long-running/background work** is toolized (`task`, `kill_task`, `monitor`, `scheduler`)
-- **content-generation/media actions** are native (`image_gen`, `image_edit`, `video_gen`)
-- classic coding-agent actions still exist (`bash`, `grep`, `read_file`, `search_replace`, `lsp`)
+Examples:
 
-This is a much wider tool model than “shell plus file edit.”
+- plan state is a tool surface (`enter_plan_mode`, `exit_plan_mode`)
+- goal tracking is a tool surface (`update_goal`)
+- long-running work is a tool surface (`task`, `monitor`, `kill_task`, `scheduler`)
+- asking the human something is a tool surface (`ask_user_question`)
 
-## There Are Multiple Tool Presentations for Similar Capabilities
+That tells you Grok Build is not only giving the model actions on the world. It is giving it actions on the **interaction protocol**.
 
-`implementations/grok_build_concise/mod.rs` is tiny by comparison:
+## Difference #3: The “Concise” Variant Proves This Is About Interaction Design, Not Capability
+
+`grok_build_concise` exports only:
 
 ```rust
 pub mod bash;
@@ -102,39 +74,71 @@ pub mod read_file;
 pub mod search_replace;
 ```
 
-That is a useful clue. Grok Build appears to support **multiple tool dialects or prompt surfaces** over overlapping underlying actions:
+That is fascinating because it suggests the reduced surface is not about new capability. It is about **changing the language and pressure of interaction**.
 
-- a full native Grok Build surface
-- a concise minimal surface
-- a separate `grok_build_hashline` surface
+Same rough powers, different tool envelope.
 
-That usually means the harness is adapting tools to different UX modes, prompting strategies, or compatibility layers.
+That is a much more interesting design choice than just adding more tools.
 
-## Borrowed Ecosystem Surfaces Are Explicit, Not Hidden
+## Difference #4: Borrowing Is Explicit, Productized, and In-Tree
 
-The exported `codex` and `opencode` implementations are especially interesting. Combined with the README’s licensing notes, they strongly imply the team intentionally imported or adapted proven tool surfaces from other agent ecosystems.
-
-That is notable for two reasons:
-
-1. it lowers the chance that Grok Build reinvented every tool abstraction from scratch
-2. it means some product behavior may make more sense if you read it as **evolutionary borrowing**, not isolated invention
-
-## The Tool Layer Is Also Where Trust Starts to Matter
-
-The runtime imports `ToolContext` from `xai-grok-shell`, while the workspace and permission crates provide the local authority boundary. So the flow seems to be:
+The README explicitly says the repo contains:
 
 ```text
-model/tool request
-  → tool registry lookup
-  → tool implementation
-  → workspace / permission boundary
+in-tree source ports (including openai/codex and sst/opencode tool implementations)
 ```
 
-That is why the tool layer is such an important chapter. It is where capability becomes action.
+This is the line that made me stop too.
+
+Because once you know that, the repo starts reading differently. Grok Build is not just inspired by outside products. It is willing to **vendor their interaction surfaces into the codebase** and treat them as first-class implementations.
+
+That raises genuinely interesting questions:
+
+- Which parts of Codex/OpenCode did xAI think were worth preserving?
+- Where did they diverge?
+- Are the native Grok tool dialects improvements, experiments, or audience-specific wrappers over the same core actions?
+
+Those are much richer questions than “does it have a tool registry?”
+
+## Difference #5: The Registry Implies Versioned, Managed Tooling
+
+The registry types in `registry/types.rs` include:
+
+```rust
+pub struct ToolConfig
+pub struct ToolServerConfig
+struct ToolEntry
+pub struct ToolRegistryBuilder
+```
+
+and the file mentions version-managed tools and canonical dispatch.
+
+So the picture is not “a bunch of tool modules.” It is:
+
+```text
+tool registry
+  + multiple tool dialects
+  + versioned/managed server config
+  + shared runtime dispatch
+```
+
+That is the machinery you build when the tool layer is a platform inside the product.
+
+## The More Interesting Reading of the Tool Layer
+
+The right way to read this chapter is:
+
+```text
+Grok Build treats tool interfaces as product surfaces.
+It keeps several alive at once.
+And it is pragmatic enough to import good ones rather than pretending to start from zero.
+```
+
+That is a real differentiator.
 
 ## Key Takeaways
 
-- Grok Build has a formal tool registry and dispatch layer
-- the native tool surface is broad and opinionated
-- the repo supports multiple tool dialects over similar capabilities
-- Codex/OpenCode-derived surfaces are openly present in-tree
+- the tool layer is one of the clearest places where Grok Build is architecturally interesting
+- multiple coexisting tool dialects suggest active experimentation with agent interaction surfaces
+- workflow/protocol control is exposed as tools, not only world actions
+- the explicit Codex/OpenCode source ports are a major clue to the repo’s strategy and evolution

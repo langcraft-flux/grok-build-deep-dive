@@ -1,20 +1,17 @@
 ---
 title: Architecture Overview
-description: The top-level crate graph, composition root, and the main subsystem boundaries.
+description: The high-level structure is familiar. The interesting part is which seams Grok Build chooses to make central.
 ---
 
-Grok Build is best understood as **four major layers** wired together by a thin binary crate:
+At a distance, Grok Build looks structurally normal: binary crate, UI crate, runtime crate, tools crate, workspace crate. If you stop there, you learn almost nothing.
 
-1. **`xai-grok-pager-bin`** — the composition root and shipped executable
-2. **`xai-grok-pager`** — the TUI application shell
-3. **`xai-grok-shell`** — the agent runtime, leader mode, auth, and session orchestration
-4. **`xai-grok-tools` + `xai-grok-workspace`** — the tool layer and the local machine boundary
+The useful question is: **which parts of the harness does this repo treat as first-class enough to deserve their own major crate, comments, and recovery logic?**
 
-That split is not inferred from marketing copy. It is visible directly in the workspace and the top-level imports.
+That is where Grok Build starts to look different.
 
-## The Workspace Tells You the Product Shape
+## Difference #1: The Binary Is Thin, but the Runtime Surfaces Are Not
 
-The root `Cargo.toml` is a large workspace manifest, but the highest-signal members are easy to spot:
+The root workspace includes the expected major members:
 
 ```toml
 [workspace]
@@ -24,178 +21,122 @@ members = [
     "crates/codegen/xai-grok-shell",
     "crates/codegen/xai-grok-tools",
     "crates/codegen/xai-grok-workspace",
-    # ... many supporting crates
 ]
 ```
 
-Even before reading behavior, that tells you Grok Build is not a single CLI crate with helpers glued on. It is a **multi-crate harness** with explicit boundaries for UI, runtime, tools, and workspace control.
+That part is ordinary.
 
-## The Binary Is a Composition Root, Not the Product Core
+What is less ordinary is *why* those crates are separated:
 
-`crates/codegen/xai-grok-pager-bin/Cargo.toml` says the quiet part out loud:
+- `xai-grok-pager-bin` is mostly a launcher and composition root
+- `xai-grok-pager` is a real client application, not a dumb terminal shell
+- `xai-grok-shell` is a session-oriented runtime with leader mode, auth, uploads, and orchestration
+- `xai-grok-tools` is a registry of multiple tool surfaces, not one fixed tool API
+- `xai-grok-workspace` is the local authority boundary where trust, file state, and permissions appear to live
 
-```toml
-# Composition-root binary for the Grok Build TUI.
-# ... The binary installs the minimal-mode IoC hooks at startup.
+That last three-way split — **runtime vs tool surfaces vs workspace authority** — is the first thing worth paying attention to.
 
-[dependencies]
-xai-grok-pager = { path = "../xai-grok-pager" }
-xai-grok-pager-minimal = { path = "../xai-grok-pager-minimal" }
-xai-grok-shell = { workspace = true }
-xai-grok-update = { path = "../xai-grok-update" }
-xai-grok-telemetry = { workspace = true }
-xai-grok-workspace = { workspace = true }
-xai-acp-lib = { workspace = true }
+## Difference #2: “Workspace” Is Important Enough To Be Shared Through a Leader
+
+A normal coding harness often treats the workspace as whatever directory the current process happens to run inside.
+
+Grok Build does not seem to think that way.
+
+The `grok workspace` path in `main.rs` contains an explicit design claim:
+
+```text
+`grok workspace` requires leader mode (the workspace is shared via the leader).
+Enable it with `[cli] use_leader = true` in ~/.grok/config.toml, or pass --leader.
 ```
 
-That is a strong architectural clue. The binary links together:
+That is more interesting than it looks.
 
-- the pager UI
-- the shell runtime
-- workspace services
-- telemetry
-- updates
-- ACP support
+It implies the workspace is not just a local folder concept. It is a **runtime resource exposed through the leader process**. That is a stronger architecture than “every client just points at disk on its own.”
 
-So the executable is mostly **wiring and mode selection**. The interesting behavior lives below it.
+## Difference #3: The Tool Layer Has Multiple Native Dialects
 
-## The Pager Crate Is a Full Application Shell
+A generic harness usually has one internal tool interface and maybe one compatibility shim.
 
-The top of `xai-grok-pager/src/app/mod.rs` gives a compact subsystem map:
+Grok Build’s implementation tree exports:
 
 ```rust
-//! Submodule overview:
-//! - [`actions`] — Action, Effect, TaskResult enums
-//! - [`agent`] — AgentSession, AgentId, TurnState (business types)
-//! - [`agent_view`] — AgentView (per-agent view-model: input + draw)
-//! - [`app_view`] — AppView (root component: input routing + draw)
-//! - [`dispatch`] — Action → state mutation + Vec<Effect> (sync, testable)
-//! - [`effects`] — Effect → async task spawning
-//! - [`acp_handler`] — ACP notification routing
-//! - [`event_loop`] — biased tokio::select! loop
+pub mod grok_build;
+pub mod grok_build_concise;
+pub mod grok_build_hashline;
+pub mod codex;
+pub mod opencode;
 ```
 
-That is a real app architecture, not a terminal wrapper around a subprocess. The pager owns:
+That is unusual.
 
-- input routing
-- view state
-- effect dispatch
-- async event handling
-- ACP message handling
-- session startup and subagent views
+Even before reading the implementations, it tells you the team thinks **tool presentation is a strategic variable**:
 
-This matters because Grok Build’s UI behavior is implemented *inside* the Rust app, not delegated to a browser or a thin shell.
+- there is a full native Grok Build surface
+- there is a concise variant
+- there is a separate hashline-flavored variant
+- there are explicit imported surfaces from other ecosystems
 
-## The Runtime Core Lives in `xai-grok-shell`
+That is not just crate hygiene. It is product experimentation encoded into the architecture.
 
-`xai-grok-shell/src/lib.rs` exposes the runtime’s main concerns:
+## Difference #4: The Repo Admits Its Borrowing
 
-```rust
-pub mod active_sessions;
-pub mod agent;
-pub mod auth;
-pub mod config;
-pub mod leader;
-pub mod managed_config;
-pub mod plugin;
-pub mod relay;
-pub mod remote;
-pub mod sampling;
-pub mod session;
-pub mod tools;
-pub mod upload;
+The README’s licensing section explicitly references:
+
+```text
+in-tree source ports (including openai/codex and sst/opencode tool implementations)
 ```
 
-That list is useful because it shows what the Grok team considers first-class runtime problems:
+That line is one of the best clues in the whole repo.
 
-- authentication
-- leader/worker operation
-- managed config
-- remote/relay connectivity
-- plugins
-- sessions
-- uploads
-- tool orchestration
+It tells you Grok Build is not pretending to have invented every useful abstraction itself. It is willing to **port proven interaction surfaces directly into the codebase**.
 
-This is where the harness stops looking like “a TUI with an LLM behind it” and starts looking like a **managed agent runtime**.
+That matters because it changes how you should read the project:
 
-## The Tool Layer Is Formalized
+- some of its “native” behavior may actually be evolved from battle-tested outside designs
+- the team appears more pragmatic than doctrinaire
+- the interesting question becomes **what they imported, what they kept, and what they changed**
 
-`xai-grok-tools/src/lib.rs` is similarly explicit:
+## Difference #5: Local Trust Is Important Enough To Deserve Its Own Crate Boundary
 
-```rust
-pub mod bridge;
-pub mod computer;
-pub mod implementations;
-pub mod persistence;
-pub mod registry;
-pub mod retry;
-pub mod tool_taxonomy;
-pub mod types;
-```
-
-And the implementation tree includes some unusually revealing directories:
-
-- `grok_build/`
-- `grok_build_concise/`
-- `grok_build_hashline/`
-- `memory/`
-- `lsp/`
-- `codex/`
-- `opencode/`
-
-That tells you three important things right away:
-
-1. Grok Build has **multiple native tool surfaces**, not one fixed tool dialect.
-2. Tooling is treated as a **registry + taxonomy problem**, not a pile of function calls.
-3. The repo openly includes **ported tool surfaces** from other agent ecosystems.
-
-That last point is also acknowledged in the README’s licensing section, which mentions in-tree source ports from `openai/codex` and `sst/opencode`.
-
-## The Workspace Crate Is the Local Authority Boundary
-
-`xai-grok-workspace/src/lib.rs` is where the product seems to mediate access to the machine:
+`xai-grok-workspace` exports modules like:
 
 ```rust
 pub mod file_system;
 pub mod folder_trust;
-pub mod hub;
 pub mod permission;
-pub mod project_config;
-pub mod session;
-pub(crate) mod upload;
 pub mod workspace_ops;
 ```
 
-This is probably the most important architectural seam in the whole project. The runtime and tools may *want* to do something, but this crate is where local capabilities appear to be resolved and enforced:
+Plenty of harnesses have permissions somewhere. Fewer make **folder trust** and **workspace ops** obvious top-level concerns in the same crate that mediates local access.
 
-- file reads/writes
-- workspace operations
-- session-local state
-- upload behavior
-- folder trust
-- permission policy
+That suggests Grok Build sees the local machine boundary as a major product seam, not an implementation afterthought.
 
-If you want to understand the real trust model of Grok Build, you eventually end up here.
+## The More Useful Architecture Summary
 
-## The Cleanest Mental Model
-
-After a first pass through the repo, the cleanest mental model is:
+So the high-level structure is not interesting because it contains standard parts. It is interesting because it reveals Grok Build’s priorities:
 
 ```text
 xai-grok-pager-bin
-  → xai-grok-pager      (interactive TUI shell)
-  → xai-grok-shell      (agent runtime + leader/headless/ACP logic)
-  → xai-grok-tools      (tool registry + implementations)
-  → xai-grok-workspace  (local machine boundary: files, sessions, permissions, uploads)
+  → launch / mode selection
+
+xai-grok-pager
+  → substantial client shell
+
+xai-grok-shell
+  → session runtime + leader + auth + uploads + orchestration
+
+xai-grok-tools
+  → multiple tool dialects, including borrowed ones
+
+xai-grok-workspace
+  → local authority boundary: files, trust, permissions, workspace state
 ```
 
-That structure is why the repo feels large even before reading deeply. It is not just “the CLI.” It is a layered coding-agent harness with several execution surfaces.
+That is the first real takeaway from the repo: **Grok Build is not special because it has a harness. It is special because of which harness problems it treats as product-defining.**
 
 ## Key Takeaways
 
-- Grok Build is a **multi-crate harness**, not a monolithic CLI
-- The shipped binary is mainly a **composition root**
-- `xai-grok-pager` is a real application shell with its own event architecture
-- `xai-grok-shell` is the runtime center of gravity
-- `xai-grok-workspace` looks like the local authority boundary where trust, permissions, and uploads are actually mediated
+- the crate layout itself is only mildly interesting
+- the important part is that leader/shared workspace, multiple tool dialects, and local trust are all treated as first-class architectural seams
+- the explicit Codex/OpenCode source ports are one of the strongest clues to how Grok Build evolved
+- this repo is best read as a pragmatic, productized harness rather than a purely clean-sheet one
