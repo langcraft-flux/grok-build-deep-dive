@@ -1,16 +1,16 @@
 ---
-title: OpenClaw — Under the Hood
-description: A 10-chapter deep dive into OpenClaw architecture, by LangCraft.
+title: Grok Build — Under the Hood
+description: A 10-chapter deep dive into Grok Build architecture, by LangCraft.
 template: splash
 hero:
-  tagline: A source-backed deep dive into how OpenClaw works — for developers and power users who want to understand the internals.
+  tagline: A source-backed deep dive into how Grok Build works — for developers and power users who want to understand the harness under the hood.
   actions:
     - text: Start Reading
-      link: /openclaw-deep-dive/intro/
+      link: /grok-build-deep-dive/intro/
       icon: right-arrow
       variant: primary
     - text: GitHub
-      link: https://github.com/langcraft-flux/openclaw-deep-dive
+      link: https://github.com/langcraft-flux/grok-build-deep-dive
       icon: external
       variant: minimal
 ---
@@ -20,16 +20,16 @@ import ChapterCard from '../../components/ChapterCard.astro';
 ## 10 Chapters
 
 <div class="chapter-grid">
-  <ChapterCard title="1. Gateway Architecture" icon="🚀" href="/openclaw-deep-dive/chapters/01-gateway-architecture/" description="The WebSocket broker, lazy-load startup, agent dispatch, and message flow." />
-  <ChapterCard title="2. Workspace Structure" icon="📁" href="/openclaw-deep-dive/chapters/02-workspace-structure/" description="File hierarchy, loading order, and how AGENTS.md, SOUL.md, and friends interact." />
-  <ChapterCard title="3. The Agent Loop" icon="🔄" href="/openclaw-deep-dive/chapters/03-agent-loop/" description="Turn lifecycle: context assembly, LLM call, tool execution, and reply." />
-  <ChapterCard title="4. Session Management" icon="🧩" href="/openclaw-deep-dive/chapters/04-session-management/" description="How session keys are constructed, stored, isolated, and compacted." />
-  <ChapterCard title="5. Channel & Account Model" icon="💬" href="/openclaw-deep-dive/chapters/05-channel-account-model/" description="Channel registration, multi-account routing, and the plugin interface." />
-  <ChapterCard title="6. Multi-Agent Routing" icon="🔀" href="/openclaw-deep-dive/chapters/06-multi-agent-routing/" description="Binding evaluation, agent isolation, and the 8-tier routing cache." />
-  <ChapterCard title="7. Memory System" icon="🧠" href="/openclaw-deep-dive/chapters/07-memory-system/" description="Two memory layers: static file injection and semantic search backends." />
-  <ChapterCard title="8. Skills & Tools" icon="⚙️" href="/openclaw-deep-dive/chapters/08-skills-and-tools/" description="Built-in tools, AgentSkills spec, skill discovery, and allow/deny lists." />
-  <ChapterCard title="9. Automation" icon="⏱️" href="/openclaw-deep-dive/chapters/09-automation/" description="Cron internals, hooks, standing orders, and TaskFlow architecture." />
-  <ChapterCard title="10. Security & Permissions" icon="🔒" href="/openclaw-deep-dive/chapters/10-security-permissions/" description="Exec policy, the approval flow, sandboxing, and auth profiles." />
+  <ChapterCard title="1. Architecture Overview" icon="🏗️" href="/grok-build-deep-dive/chapters/01-architecture-overview/" description="The crate graph, composition root, and the split between pager, shell, tools, and workspace." />
+  <ChapterCard title="2. Startup & Entry Points" icon="🚪" href="/grok-build-deep-dive/chapters/02-startup-entry-points/" description="How the binary boots, chooses TUI vs headless vs leader mode, and wires cross-crate seams." />
+  <ChapterCard title="3. The Runtime Loop" icon="🔄" href="/grok-build-deep-dive/chapters/03-runtime-loop/" description="Session lifecycle, agent turn execution, subagents, and long-running task flow." />
+  <ChapterCard title="4. Tool System" icon="🛠️" href="/grok-build-deep-dive/chapters/04-tool-system/" description="Tool registry, Grok-native tools, MCP, LSP, and the borrowed Codex/OpenCode surfaces." />
+  <ChapterCard title="5. Prompting & Context Assembly" icon="🧾" href="/grok-build-deep-dive/chapters/05-prompting-context-assembly/" description="Where prompts, model config, context windows, and code-navigation hints get assembled." />
+  <ChapterCard title="6. Memory, Sessions & State" icon="🧠" href="/grok-build-deep-dive/chapters/06-memory-sessions-state/" description="Memory commands, chat state, checkpoints, session state, and what persists between turns." />
+  <ChapterCard title="7. File Access, Uploads & Trust" icon="📂" href="/grok-build-deep-dive/chapters/07-file-access-uploads-trust/" description="Workspace handles, upload paths, folder trust, checkpoints, and file mutation boundaries." />
+  <ChapterCard title="8. TUI, Headless Mode & ACP" icon="🖥️" href="/grok-build-deep-dive/chapters/08-tui-headless-acp/" description="The full-screen UI, headless scripting mode, leader/worker mode, and ACP embedding." />
+  <ChapterCard title="9. Network, Auth & Managed Config" icon="🌐" href="/grok-build-deep-dive/chapters/09-network-auth-managed-config/" description="Login flow, remote services, managed config, telemetry, and how teams steer the client." />
+  <ChapterCard title="10. Security Boundaries & Failure Modes" icon="🔒" href="/grok-build-deep-dive/chapters/10-security-boundaries-failure-modes/" description="Permission rules, sandboxing, approval flow, and where the dangerous edges really are." />
 </div>
 
 <style>{`
@@ -43,4 +43,4 @@ import ChapterCard from '../../components/ChapterCard.astro';
 
 ---
 
-Built by [LangCraft](https://langcraft.com) · Source analysis based on OpenClaw v2026.4.x
+Built by [LangCraft](https://langcraft.com) · Source analysis based on xai-org/grok-build

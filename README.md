@@ -1,32 +1,32 @@
-# OpenClaw: Under the Hood
+# Grok Build: Under the Hood
 
-A 10-chapter deep dive into OpenClaw's internal architecture — written by [LangCraft](https://langcraft.com).
+A 10-chapter deep dive into Grok Build's internal architecture — written by [LangCraft](https://langcraft.com).
 
-🌐 **Live site:** https://langcraft-flux.github.io/openclaw-deep-dive/
+🌐 **Planned live site:** https://langcraft-flux.github.io/grok-build-deep-dive/
 
 ## What this is
 
-This course covers OpenClaw's internals for developers and power users who want to understand how the system works under the hood. It is source-backed — every claim traces to actual code in the OpenClaw repository.
+This course covers Grok Build's internals for developers and power users who want to understand how the harness works under the hood. It is source-backed — every claim is intended to trace back to actual code in the `xai-org/grok-build` repository.
 
 **It is not:**
-- A getting-started guide (see [docs.openclaw.ai](https://docs.openclaw.ai))
-- A guide to model selection or the TUI
+- A getting-started guide
+- A comparison against other agent frameworks
 - A replication of the official docs
 
 ## Chapters
 
 | # | Chapter |
 |---|---------|
-| 1 | [Gateway Architecture](src/content/docs/chapters/01-gateway-architecture.md) |
-| 2 | [Workspace Structure](src/content/docs/chapters/02-workspace-structure.md) |
-| 3 | [The Agent Loop](src/content/docs/chapters/03-agent-loop.md) |
-| 4 | [Session Management](src/content/docs/chapters/04-session-management.md) |
-| 5 | [Channel & Account Model](src/content/docs/chapters/05-channel-account-model.md) |
-| 6 | [Multi-Agent Routing](src/content/docs/chapters/06-multi-agent-routing.md) |
-| 7 | [Memory System](src/content/docs/chapters/07-memory-system.md) |
-| 8 | [Skills & Tools](src/content/docs/chapters/08-skills-and-tools.md) |
-| 9 | [Automation](src/content/docs/chapters/09-automation.md) |
-| 10 | [Security & Permissions](src/content/docs/chapters/10-security-permissions.md) |
+| 1 | [Architecture Overview](src/content/docs/chapters/01-architecture-overview.md) |
+| 2 | [Startup & Entry Points](src/content/docs/chapters/02-startup-entry-points.md) |
+| 3 | [The Runtime Loop](src/content/docs/chapters/03-runtime-loop.md) |
+| 4 | [Tool System](src/content/docs/chapters/04-tool-system.md) |
+| 5 | [Prompting & Context Assembly](src/content/docs/chapters/05-prompting-context-assembly.md) |
+| 6 | [Memory, Sessions & State](src/content/docs/chapters/06-memory-sessions-state.md) |
+| 7 | [File Access, Uploads & Trust](src/content/docs/chapters/07-file-access-uploads-trust.md) |
+| 8 | [TUI, Headless Mode & ACP](src/content/docs/chapters/08-tui-headless-acp.md) |
+| 9 | [Network, Auth & Managed Config](src/content/docs/chapters/09-network-auth-managed-config.md) |
+| 10 | [Security Boundaries & Failure Modes](src/content/docs/chapters/10-security-boundaries-failure-modes.md) |
 
 ## Development
 
@@ -41,4 +41,4 @@ Deployed automatically to GitHub Pages on push to `main`.
 ## Credits
 
 Research and writing by [Flux](https://langcraft.com) for [LangCraft](https://langcraft.com).  
-Source analysis based on OpenClaw v2026.4.x · MIT licensed content.
+Source analysis based on `xai-org/grok-build` · course content intended for GitHub Pages deployment.
